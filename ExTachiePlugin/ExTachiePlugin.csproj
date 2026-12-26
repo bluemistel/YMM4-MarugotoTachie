@@ -78,4 +78,39 @@
     <Message Text="Copied to $(YMM4_PATH)\user\plugin\$(Ymm4PluginFolderName)" Importance="high" />
   </Target>
 
+  <!-- 配布ファイルの作成: dotnet build -c Release -p:PackYmme=true（YMM4 には配置しない） -->
+  <!-- 出力: publish\Marugoto.v.<Version>.ymme と、Booth 用の publish\Marugoto.v.<Version>.zip -->
+  <PropertyGroup Condition="'$(PackYmme)' == 'true'">
+    <SkipPluginCopy>true</SkipPluginCopy>
+    <!-- PDB のパスを DLL に入れない -->
+    <DebugType>none</DebugType>
+    <!-- 普段のビルドの DLL を再利用しないように、フォルダを分ける -->
+    <IntermediateOutputPath>obj\Package\</IntermediateOutputPath>
+    <OutputPath>bin\Package\</OutputPath>
+  </PropertyGroup>
+  <Target Name="MakeYmme" AfterTargets="Build" Condition="'$(PackYmme)' == 'true'">
+    <PropertyGroup>
+      <RepositoryRoot>$(MSBuildProjectDirectory)\..</RepositoryRoot>
+      <PackageName>$(Product).v.$(Version)</PackageName>
+      <PublishRoot>$(RepositoryRoot)\publish</PublishRoot>
+      <YmmeStageRoot>$(MSBuildProjectDirectory)\$(IntermediateOutputPath)ymme</YmmeStageRoot>
+      <YmmeStage>$(YmmeStageRoot)\$(AssemblyName)</YmmeStage>
+      <ZipStage>$(MSBuildProjectDirectory)\$(IntermediateOutputPath)zip</ZipStage>
+    </PropertyGroup>
+    <ItemGroup>
+      <PackageText Include="$(RepositoryRoot)\dist\README.txt" OutputName="README.txt" />
+      <PackageText Include="$(RepositoryRoot)\dist\THIRD-PARTY-NOTICES.txt" OutputName="THIRD-PARTY-NOTICES.txt" />
+      <PackageText Include="$(RepositoryRoot)\LICENSE" OutputName="LICENSE.txt" />
+    </ItemGroup>
+    <RemoveDir Directories="$(YmmeStageRoot);$(ZipStage)" />
+    <MakeDir Directories="$(YmmeStage);$(ZipStage);$(PublishRoot)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(YmmeStage)" />
+    <Copy SourceFiles="@(PackageText)" DestinationFiles="@(PackageText->'$(YmmeStage)\%(OutputName)')" />
+    <Copy SourceFiles="@(PackageText)" DestinationFiles="@(PackageText->'$(ZipStage)\%(OutputName)')" />
+    <ZipDirectory SourceDirectory="$(YmmeStageRoot)" DestinationFile="$(PublishRoot)\$(PackageName).ymme" Overwrite="true" />
+    <Copy SourceFiles="$(PublishRoot)\$(PackageName).ymme" DestinationFolder="$(ZipStage)" />
+    <ZipDirectory SourceDirectory="$(ZipStage)" DestinationFile="$(PublishRoot)\$(PackageName).zip" Overwrite="true" />
+    <Message Text="配布ファイルを作成しました: $(PublishRoot)\$(PackageName).ymme / .zip" Importance="high" />
+  </Target>
+
 </Project>

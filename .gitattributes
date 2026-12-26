@@ -1,2 +1,5 @@
 * text=auto
 *.png binary
+# 配布ファイルに入れるテキスト
+LICENSE text eol=crlf
+dist/*.txt text eol=crlf
