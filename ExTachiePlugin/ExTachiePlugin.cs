@@ -13,8 +13,8 @@ namespace ExTachie;
 /// </summary>
 public sealed class ExTachiePlugin : ITachiePlugin
 {
-    // 表示名。保存データは型名とアセンブリ名で記録されるので、名前空間・クラス名・アセンブリ名は変えない
-    public string Name => "Marugoto";
+    // 立ち絵の種類やプラグインの一覧に出る表示名。保存データは型名とアセンブリ名で記録されるので、名前空間・クラス名・アセンブリ名は変えない
+    public string Name => "Marugoto 立ち絵 (動く立ち絵拡張+PSD)";
 
     /// <summary>素材の一覧に表示される作者名。</summary>
     public PluginDetailsAttribute? Details { get; } = new() { AuthorName = "あおもや" };
