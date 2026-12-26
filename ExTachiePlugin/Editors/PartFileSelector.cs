@@ -22,7 +22,6 @@ internal sealed class PartFileSelector : StackPanel
     {
         Kind = kind;
         Children.Add(Inner);
-        ComboBoxWheel.PassThroughWhenClosed(this);
         Inner.FileType = FileType.動画 | FileType.画像;
         Inner.FileGroup = FileGroupType.TachieParts;
         Inner.ShowThumbnail = true;

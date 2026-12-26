@@ -5,7 +5,7 @@ using System.Windows.Media;
 
 namespace ExTachie.Editors;
 
-/// <summary>閉じているコンボボックスの上でホイールを回したときの動作。</summary>
+/// <summary>検索できるコンボボックスを閉じているときに、その上でホイールを回したときの動作。</summary>
 internal static class ComboBoxWheel
 {
     /// <summary>
@@ -17,7 +17,7 @@ internal static class ComboBoxWheel
 
     static void OnPreviewMouseWheel(UIElement container, MouseWheelEventArgs e)
     {
-        // Ctrl・Shift・右ボタンを押しながらのホイールは、YMM4 のファイルの選択欄で値を送る操作に使われる
+        // Ctrl・Shift・右ボタンを押しながらのホイールは、YMM4 のコンボボックスで値を送る操作に使われる
         if (e.Handled || e.RightButton == MouseButtonState.Pressed || (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0
             || FindComboBox(e.OriginalSource as DependencyObject) is not { IsDropDownOpen: false, IsKeyboardFocusWithin: true })
             return;
