@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using YukkuriMovieMaker.Commons;
 
@@ -22,6 +23,7 @@ internal sealed partial class SearchableComboBox : UserControl
     IReadOnlyList<string> items = [];
     string? selectedItem;
     bool isDisplayPressed;
+    Window? wheelWindow;
 
     /// <summary>一覧を開くたびに呼ばれる。null を返すと開かない。</summary>
     public Func<IReadOnlyList<string>?>? ItemsLoader { get; set; }
@@ -51,8 +53,13 @@ internal sealed partial class SearchableComboBox : UserControl
     public SearchableComboBox()
     {
         InitializeComponent();
+        PreviewMouseWheel += OnWheelWhenClosed;
         ComboBoxWheel.PassThroughWhenClosed(this);
-        Unloaded += (_, _) => Close();
+        Unloaded += (_, _) =>
+        {
+            Close();
+            StopWheelSelection();
+        };
     }
 
     // ---------------- 開く・閉じる ----------------
@@ -98,10 +105,63 @@ internal sealed partial class SearchableComboBox : UserControl
         // 閉じたあとに YMM4 のショートカットキーが使えるように、フォントの選択欄と同じ場所へフォーカスを戻す
         if (hadFocus)
             FocusHelper.FocusWindowContent(this);
+        StartWheelSelection();
     });
 
     [LibraryImport("user32.dll")]
     private static partial nint SetFocus(nint hWnd);
+
+    // ---------------- 閉じたあとのホイール ----------------
+
+    /// <summary>
+    /// 標準のコンボボックスと同じく、閉じたあとはホイールで前後の項目を選べるようにする。
+    /// フォーカスは YMM4 に戻しているので、ほかの場所をクリックするまでを、標準のフォーカスがある間とみなす。
+    /// </summary>
+    void StartWheelSelection()
+    {
+        StopWheelSelection();
+        if (!IsLoaded || Window.GetWindow(this) is not { } window)
+            return;
+        wheelWindow = window;
+        window.AddHandler(PreviewMouseDownEvent, new MouseButtonEventHandler(OnWindowMouseDown), true);
+        window.Deactivated += OnWindowDeactivated;
+    }
+
+    /// <summary>ホイールで設定欄をスクロールする状態に戻す。</summary>
+    public void StopWheelSelection()
+    {
+        if (wheelWindow == null)
+            return;
+        wheelWindow.RemoveHandler(PreviewMouseDownEvent, new MouseButtonEventHandler(OnWindowMouseDown));
+        wheelWindow.Deactivated -= OnWindowDeactivated;
+        wheelWindow = null;
+    }
+
+    void OnWindowMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is not Visual source || !IsAncestorOf(source))
+            StopWheelSelection();
+    }
+
+    /// <summary>ほかのウィンドウに移ったときと、失敗の案内が出たとき。ホイールを回すたびに同じ案内を出さない。</summary>
+    void OnWindowDeactivated(object? sender, EventArgs e) => StopWheelSelection();
+
+    void OnWheelWhenClosed(object sender, MouseWheelEventArgs e) => ErrorGuard.RunOnce(InputError, () =>
+    {
+        if (wheelWindow == null || popup.IsOpen || e.Delta == 0 || e.RightButton == MouseButtonState.Pressed
+            || (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0)
+            return;
+        e.Handled = true;
+        if (ItemsLoader?.Invoke() is not { } loaded)
+        {
+            StopWheelSelection();
+            return;
+        }
+        // 標準のコンボボックスと同じく、回した量によらず1件ずつ送り、端で止める
+        int index = loaded.ToList().IndexOf(SelectedItem ?? string.Empty), next = index + (e.Delta < 0 ? 1 : -1);
+        if (next >= 0 && next < loaded.Count)
+            Commit(loaded[next]);
+    });
 
     // ---------------- 表示の欄 ----------------
 

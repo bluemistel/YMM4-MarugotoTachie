@@ -41,7 +41,15 @@ internal sealed class PresetSelector : Grid, IPropertyEditorControl
 
     public ExCharacterParameter? CharacterParameter { get; set; }
 
-    public ExPartsParameterBase? Owner { get; set; }
+    public ExPartsParameterBase? Owner
+    {
+        get;
+        set
+        {
+            field = value;
+            comboBox.StopWheelSelection();
+        }
+    }
 
     public event EventHandler? BeginEdit;
     public event EventHandler? EndEdit;

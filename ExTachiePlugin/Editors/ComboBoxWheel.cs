@@ -5,7 +5,7 @@ using System.Windows.Media;
 
 namespace ExTachie.Editors;
 
-/// <summary>検索できるコンボボックスを閉じているときに、その上でホイールを回したときの動作。</summary>
+/// <summary>検索できるコンボボックスで、項目を送る状態ではないときに、閉じた欄の上でホイールを回したときの動作。</summary>
 internal static class ComboBoxWheel
 {
     /// <summary>

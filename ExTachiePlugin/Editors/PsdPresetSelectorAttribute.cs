@@ -51,6 +51,7 @@ internal sealed class PsdPresetSelector : Grid, IPropertyEditorControl
             if (owner != null)
                 PropertyChangedEventManager.RemoveHandler(owner, OnPresetChanged, nameof(ExPartsParameterBase.PsdPreset));
             owner = value;
+            comboBox.StopWheelSelection();
             if (owner != null)
                 PropertyChangedEventManager.AddHandler(owner, OnPresetChanged, nameof(ExPartsParameterBase.PsdPreset));
         }
