@@ -4,15 +4,16 @@ namespace ExTachie.Editors;
 /// タイムラインに重なっている表情（表情アイテムとボイスアイテム）。
 /// IsNeutral は、エフェクトがなく、目と口のアニメーションが既定であること。いちばん下に来る表情が替わっても、見た目が変わらない。
 /// </summary>
-internal sealed record TimelineFace(int Layer, int Start, int End, HashSet<PartKind> Parts, bool IsNeutral)
+/// <param name="Settings">エフェクトと、目と口のアニメーションを引き継ぐときのコピー元。引き継げなければ null。</param>
+internal sealed record TimelineFace(int Layer, int Start, int End, HashSet<PartKind> Parts, bool IsNeutral, object? Settings)
 {
     public bool Overlaps(int start, int end) => Start < end && start < End;
 }
 
 /// <summary>抜き出した表情アイテムを置くレイヤー。</summary>
 /// <param name="IsPreserved">見た目が変わらない位置か。</param>
-/// <param name="IsPrimary">元の表情アイテムより下に置くか。まばたき・口・エフェクトは、いちばん下の表情アイテムのものが使われる。</param>
-internal readonly record struct PartExtractionPlace(int Layer, bool IsPreserved, bool IsPrimary);
+/// <param name="Primary">元の表情アイテムより下に置くときに、設定を引き継ぐ表情。まばたき・口・エフェクトは、いちばん下の表情アイテムのものが使われる。</param>
+internal readonly record struct PartExtractionPlace(int Layer, bool IsPreserved, TimelineFace? Primary);
 
 internal static class PartExtractionPlan
 {
@@ -31,20 +32,25 @@ internal static class PartExtractionPlan
     public static PartExtractionPlace? Find(int sourceLayer, TimelineFace? source, IReadOnlyList<TimelineFace> others, HashSet<PartKind> parts, bool isRemoved, Func<int, bool> isFree)
     {
         PartExtractionPlace? fallback = null;
-        // 元の表情アイテムより上（番号が小さい）なら、いちばん下の表情アイテムが替わらないので、先に探す
-        var layers = Enumerable.Range(0, sourceLayer).Reverse().Concat(Enumerable.Range(sourceLayer + 1, LayerLimit - sourceLayer));
+        // 下（番号が大きい）ほど優先されるので、下から先に探す。上に置くと、間にある立ち絵アイテムに隠れて見つけにくい
+        var layers = Enumerable.Range(sourceLayer + 1, LayerLimit - sourceLayer).Concat(Enumerable.Range(0, sourceLayer).Reverse());
         foreach (var layer in layers)
         {
             if (!isFree(layer))
                 continue;
-            bool isPrimary = source != null && layer > sourceLayer;
-            if (IsPreserved(layer))
-                return new(layer, true, isPrimary);
-            fallback ??= new(layer, false, isPrimary);
+            var primary = source != null && layer > sourceLayer ? FindPrimary(layer) : null;
+            if (IsPreserved(layer, primary))
+                return new(layer, true, primary);
+            fallback ??= new(layer, false, primary);
         }
         return fallback;
 
-        bool IsPreserved(int layer)
+        // 元のアイテムとの間に、同じ区間の表情アイテム（前に抜き出したものなど）があれば、いま使われているのはその設定
+        TimelineFace FindPrimary(int layer)
+            => others.Where(x => x.Layer > sourceLayer && x.Layer < layer).MaxBy(x => x.Layer) is { Settings: not null } lowest && lowest.Start == source.Start && lowest.End == source.End
+                ? lowest : source;
+
+        bool IsPreserved(int layer, TimelineFace? primary)
         {
             foreach (var other in others)
             {
@@ -61,7 +67,7 @@ internal static class PartExtractionPlan
                     if (isRemoved && hasPart && other.Layer < sourceLayer && other.Layer > layer)
                         return false;
                 }
-                else if (other.Layer > sourceLayer && other.Layer < layer && (hasPart || !other.IsNeutral || !source.IsNeutral))
+                else if (other.Layer > sourceLayer && other.Layer < layer && (hasPart || (primary == source && (!other.IsNeutral || !source.IsNeutral))))
                 {
                     return false;
                 }

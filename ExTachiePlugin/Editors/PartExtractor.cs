@@ -92,7 +92,7 @@ internal sealed class PartExtractor
             if (character == null)
                 continue;
             var face = parameter as ExFaceParameter;
-            faces[item] = (character, new TimelineFace(item.Layer, item.Frame, item.Frame + item.Length, GetParts(face), effects is null or { Count: 0 } && IsNeutral(face)));
+            faces[item] = (character, new TimelineFace(item.Layer, item.Frame, item.Frame + item.Length, GetParts(face), effects is null or { Count: 0 } && IsNeutral(face), face == null ? null : item));
         }
 
         foreach (var source in sources)
@@ -115,8 +115,12 @@ internal sealed class PartExtractor
                 AddWarnings(source, others, place);
                 if (isRemovedHere && self != null)
                     faces[source.Item] = (source.Character, self with { Parts = [.. self.Parts.Except(extracted)] });
-                faces[additions[^1]] = (source.Character, new TimelineFace(place.Layer, start, end, extracted, !place.IsPrimary || self is null or { IsNeutral: true }));
+                faces[additions[^1]] = (source.Character, CreateFace());
             }
+
+            // 上に置くときも、目や口を抜き出すとアニメーションの設定を一緒に移す
+            TimelineFace CreateFace() => new(place.Layer, start, end, extracted,
+                place.Primary?.IsNeutral ?? (self == null || self.IsNeutral || !extracted.Overlaps([PartKind.Eye, PartKind.Mouth])), place.Primary?.Settings);
 
             bool IsFree(int layer) => timeline.LayerSettings.IsVisibles[layer]
                 && !timeline.Items.Any(x => x.Layer == layer && x.Frame < end && start < x.Frame + x.Length)
@@ -199,15 +203,16 @@ internal sealed class PartExtractor
         var parameter = new ExFaceParameter();
         foreach (var kind in parts)
             parameter.SetPart(kind, source.Parameter.GetPart(kind));
-        if (source.Parameter is ExFaceParameter face)
+        var primary = place.Primary?.Settings as IItem;
+        if ((primary == null ? source.Parameter : GetParameter(primary).Parameter) is ExFaceParameter face)
         {
-            // まばたき・口の設定は、その部位と一緒に移す。いちばん下に来るときは、元のアイテムの設定をすべて引き継ぐ
-            if (place.IsPrimary || parts.Contains(PartKind.Eye))
+            // まばたき・口の設定は、その部位と一緒に移す。いちばん下に来るときは、いま使われている設定をすべて引き継ぐ
+            if (primary != null || parts.Contains(PartKind.Eye))
             {
                 parameter.EyeAnimation = face.EyeAnimation;
                 parameter.BlinkInterval = face.BlinkInterval;
             }
-            if (place.IsPrimary || parts.Contains(PartKind.Mouth))
+            if (primary != null || parts.Contains(PartKind.Mouth))
                 parameter.MouthAnimation = face.MouthAnimation;
         }
 
@@ -222,10 +227,10 @@ internal sealed class PartExtractor
             IsHidden = !source.IsVisible,
         };
         // 使われるのはいちばん下の表情アイテムのエフェクトだけなので、二重には掛からない
-        if (place.IsPrimary)
+        if (primary != null)
         {
-            item.KeyFrames.CopyFrom(source.Item.KeyFrames);
-            var effects = source.Item switch
+            item.KeyFrames.CopyFrom(primary.KeyFrames);
+            var effects = primary switch
             {
                 TachieFaceItem x => x.TachieFaceEffects,
                 VoiceItem x => x.TachieFaceEffects,
