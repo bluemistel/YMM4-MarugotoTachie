@@ -85,6 +85,21 @@ internal static class FaceResolver
     }
 
     /// <summary>
+    /// 「目のアニメーション」を使う表情アイテム。目の画像か、既定以外のアニメーションを設定しているものを、部位のパーツと同じ順に探す。
+    /// どれにもなければ、いちばん優先する表情アイテム（アニメーションは既定）。
+    /// </summary>
+    /// <param name="usesParts">部位の画像を使う立ち絵か。PSD では、残っている画像の設定を無視する。</param>
+    public static ActiveFace? ResolveEyeFace(IReadOnlyList<ActiveFace> faces, ExItemParameter ip, bool usesParts)
+        => ResolveAnimationFace(faces, ip, x => x.HasEyeAnimation || (usesParts && !string.IsNullOrEmpty(x.Eye)));
+
+    /// <summary>「口のアニメーション」を使う表情アイテム。決め方は <see cref="ResolveEyeFace"/> と同じ。</summary>
+    public static ActiveFace? ResolveMouthFace(IReadOnlyList<ActiveFace> faces, ExItemParameter ip, bool usesParts)
+        => ResolveAnimationFace(faces, ip, x => x.HasMouthAnimation || (usesParts && !string.IsNullOrEmpty(x.Mouth)));
+
+    static ActiveFace? ResolveAnimationFace(IReadOnlyList<ActiveFace> faces, ExItemParameter ip, Func<ExFaceParameter, bool> isSet)
+        => (ip.IsDifferentialComposite ? faces.FirstOrDefault(x => isSet(x.Parameter)) : null) ?? faces.FirstOrDefault();
+
+    /// <summary>
     /// 使う立ち絵。表情アイテムの「立ち絵の切り替え」を優先する。
     /// 削除された立ち絵への切り替えは使わない。立ち絵アイテムの立ち絵が削除されていれば、基本の立ち絵を使う。
     /// </summary>

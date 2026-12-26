@@ -1,78 +1,78 @@
 namespace ExTachie.Editors;
 
-/// <summary>
-/// タイムラインに重なっている表情（表情アイテムとボイスアイテム）。
-/// IsNeutral は、エフェクトがなく、目と口のアニメーションが既定であること。いちばん下に来る表情が替わっても、見た目が変わらない。
-/// </summary>
-/// <param name="Settings">エフェクトと、目と口のアニメーションを引き継ぐときのコピー元。引き継げなければ null。</param>
-internal sealed record TimelineFace(int Layer, int Start, int End, HashSet<PartKind> Parts, bool IsNeutral, object? Settings)
+/// <summary>タイムラインに重なっている表情（表情アイテムとボイスアイテム）。</summary>
+/// <param name="Parts">画像を選んでいる部位と、その画像。</param>
+/// <param name="Eye">「目のアニメーション」の設定。既定なら null。</param>
+/// <param name="Mouth">「口のアニメーション」の設定。既定なら null。</param>
+/// <param name="EffectOwner">エフェクトを設定しているアイテム。エフェクトがなければ null。</param>
+internal sealed record TimelineFace(int Layer, int Start, int End, IReadOnlyDictionary<PartKind, string> Parts, object? Eye, object? Mouth, object? EffectOwner)
 {
     public bool Overlaps(int start, int end) => Start < end && start < End;
 }
 
-/// <summary>抜き出した表情アイテムを置くレイヤー。</summary>
+/// <summary>抜き出した表情アイテムを置く場所。</summary>
+/// <param name="Face">置いたあとの表情。</param>
 /// <param name="IsPreserved">見た目が変わらない位置か。</param>
-/// <param name="Primary">元の表情アイテムより下に置くときに、設定を引き継ぐ表情。まばたき・口・エフェクトは、いちばん下の表情アイテムのものが使われる。</param>
-internal readonly record struct PartExtractionPlace(int Layer, bool IsPreserved, TimelineFace? Primary);
+internal readonly record struct PartExtractionPlace(TimelineFace Face, bool IsPreserved);
 
 internal static class PartExtractionPlan
 {
     public const int LayerLimit = 999;
 
-    /// <summary>
-    /// 抜き出した表情アイテムを置くレイヤーを決める。見た目が変わらないレイヤーのうち、元のアイテムに近いものを選ぶ。
-    /// </summary>
+    /// <summary>抜き出した表情アイテムを置くレイヤーを決める。見た目が変わらないレイヤーのうち、元のアイテムのすぐ下から順に探す。</summary>
     /// <param name="sourceLayer">元のアイテムのレイヤー。</param>
     /// <param name="source">元の表情。立ち絵アイテムから抜き出すときは null。</param>
+    /// <param name="remaining">部位を外したあとの元の表情。</param>
     /// <param name="others">元のアイテムと時間が重なる、ほかの表情。</param>
-    /// <param name="parts">抜き出す部位。</param>
-    /// <param name="isRemoved">元のアイテムから外すか。</param>
+    /// <param name="extracted">抜き出した表情。レイヤーとエフェクトは、置く場所に合わせて決める。</param>
     /// <param name="isFree">そのレイヤーに置けるか。</param>
     /// <returns>置けるレイヤーがなければ null。</returns>
-    public static PartExtractionPlace? Find(int sourceLayer, TimelineFace? source, IReadOnlyList<TimelineFace> others, HashSet<PartKind> parts, bool isRemoved, Func<int, bool> isFree)
+    public static PartExtractionPlace? Find(int sourceLayer, TimelineFace? source, TimelineFace? remaining, IReadOnlyList<TimelineFace> others, TimelineFace extracted, Func<int, bool> isFree)
     {
+        var before = Sort(source == null ? others : [.. others, source]);
         PartExtractionPlace? fallback = null;
+        (bool IsBelow, int Count, bool IsPreserved)? last = null;
         // 下（番号が大きい）ほど優先されるので、下から先に探す。上に置くと、間にある立ち絵アイテムに隠れて見つけにくい
-        var layers = Enumerable.Range(sourceLayer + 1, LayerLimit - sourceLayer).Concat(Enumerable.Range(0, sourceLayer).Reverse());
-        foreach (var layer in layers)
+        foreach (var layer in Enumerable.Range(sourceLayer + 1, LayerLimit - sourceLayer).Concat(Enumerable.Range(0, sourceLayer).Reverse()))
         {
             if (!isFree(layer))
                 continue;
-            var primary = source != null && layer > sourceLayer ? FindPrimary(layer) : null;
-            if (IsPreserved(layer, primary))
-                return new(layer, true, primary);
-            fallback ??= new(layer, false, primary);
+            bool isBelow = layer > sourceLayer;
+            var face = extracted with { Layer = layer, EffectOwner = source != null && isBelow ? FindEffectOwner(layer) : null };
+            // 見た目は、ほかの表情との上下関係だけで決まる
+            int count = others.Count(x => x.Layer < layer);
+            if (last is not { } x || x.IsBelow != isBelow || x.Count != count)
+                last = (isBelow, count, HasSameLook(before, Sort([.. others, face, .. remaining == null ? [] : new[] { remaining }]), extracted));
+            if (last.Value.IsPreserved)
+                return new(face, true);
+            fallback ??= new(face, false);
         }
         return fallback;
 
-        // 元のアイテムとの間に、同じ区間の表情アイテム（前に抜き出したものなど）があれば、いま使われているのはその設定
-        TimelineFace FindPrimary(int layer)
-            => others.Where(x => x.Layer > sourceLayer && x.Layer < layer).MaxBy(x => x.Layer) is { Settings: not null } lowest && lowest.Start == source.Start && lowest.End == source.End
-                ? lowest : source;
-
-        bool IsPreserved(int layer, TimelineFace? primary)
-        {
-            foreach (var other in others)
-            {
-                bool hasPart = other.Parts.Overlaps(parts);
-                if (source == null)
-                {
-                    // 立ち絵アイテムの設定は、どの表情よりも優先が低い
-                    if (other.Layer < layer && (hasPart || !other.IsNeutral))
-                        return false;
-                }
-                else if (layer < sourceLayer)
-                {
-                    // 元のアイテムより優先が低い表情が、同じ部位に出てこないようにする
-                    if (isRemoved && hasPart && other.Layer < sourceLayer && other.Layer > layer)
-                        return false;
-                }
-                else if (other.Layer > sourceLayer && other.Layer < layer && (hasPart || (primary == source && (!other.IsNeutral || !source.IsNeutral))))
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
+        // YMM4 は、いちばん下の表情のエフェクトだけを使う。
+        // 元のアイテムとの間に同じ区間の表情（前に抜き出したものなど）があれば、いま使われているのはそのエフェクト
+        object? FindEffectOwner(int layer)
+            => others.Where(x => x.Layer > sourceLayer && x.Layer < layer).MaxBy(x => x.Layer) is { } lowest && lowest.Start == source.Start && lowest.End == source.End
+                ? lowest.EffectOwner : source.EffectOwner;
     }
+
+    static List<TimelineFace> Sort(IEnumerable<TimelineFace> faces) => [.. faces.OrderByDescending(x => x.Layer)];
+
+    /// <summary>抜き出した表情がある区間で、使われる画像・アニメーション・エフェクトが同じか。</summary>
+    static bool HasSameLook(List<TimelineFace> before, List<TimelineFace> after, TimelineFace extracted)
+    {
+        var times = before.SelectMany(x => new[] { x.Start, x.End }).Append(extracted.Start).Where(x => x >= extracted.Start && x < extracted.End).Distinct();
+        return times.All(time =>
+        {
+            var x = before.FindAll(f => f.Overlaps(time, time + 1));
+            var y = after.FindAll(f => f.Overlaps(time, time + 1));
+            // 抜き出した部位以外は、どちらも同じ表情アイテムの画像が使われる。どの表情にもなければ、立ち絵アイテムの画像が使われる
+            return extracted.Parts.All(p => FindPart(x, p.Key, p.Value) == FindPart(y, p.Key, p.Value))
+                && Equals(x.Find(f => f.Eye != null || f.Parts.ContainsKey(PartKind.Eye))?.Eye, y.Find(f => f.Eye != null || f.Parts.ContainsKey(PartKind.Eye))?.Eye)
+                && Equals(x.Find(f => f.Mouth != null || f.Parts.ContainsKey(PartKind.Mouth))?.Mouth, y.Find(f => f.Mouth != null || f.Parts.ContainsKey(PartKind.Mouth))?.Mouth)
+                && ReferenceEquals(x.FirstOrDefault()?.EffectOwner, y.FirstOrDefault()?.EffectOwner);
+        });
+    }
+
+    static string FindPart(List<TimelineFace> faces, PartKind kind, string itemPart) => faces.Find(x => x.Parts.ContainsKey(kind))?.Parts[kind] ?? itemPart;
 }

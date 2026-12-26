@@ -90,8 +90,8 @@ internal sealed class ExTachieSource : ITachieSource2
                 // 前に描いた画像は Update の中で破棄されることがあるので、先に外しておく
                 output.SetInput(0, null, true);
                 psd.Update(desc, path, FaceResolver.ResolvePsdAppearance(path, faces, ip), new PsdMotion(
-                    BlinkTiming.Create(desc.ItemPosition.Time, desc.FPS, cp, ip, faces.Count > 0 ? faces[0] : null),
-                    faces.Count > 0 ? faces[0].Parameter.MouthAnimation : ExMouthAnimation.VowelLipSyncPriority,
+                    BlinkTiming.Create(desc.ItemPosition.Time, desc.FPS, cp, ip, FaceResolver.ResolveEyeFace(faces, ip, usesParts: false)),
+                    FaceResolver.ResolveMouthFace(faces, ip, usesParts: false)?.Parameter.MouthAnimation ?? ExMouthAnimation.VowelLipSyncPriority,
                     cp.MouthSensitivity));
                 output.SetInput(0, psd.Output, true);
                 break;
@@ -107,12 +107,12 @@ internal sealed class ExTachieSource : ITachieSource2
     void DrawAnimationTachie(TachieSourceDescription desc, ExCharacterParameter cp, ExItemParameter ip, IReadOnlyList<ActiveFace> faces, string? tachieDirectory)
     {
         var time = desc.ItemPosition.Time;
-        var primary = faces.Count > 0 ? faces[0] : null;
+        var mouthFace = FaceResolver.ResolveMouthFace(faces, ip, usesParts: true);
         long frame = desc.ItemPosition.Frame;
         long length = desc.ItemDuration.Frame;
         int fps = desc.FPS;
 
-        double eyeOpenRate = BlinkTiming.Create(time, fps, cp, ip, primary)
+        double eyeOpenRate = BlinkTiming.Create(time, fps, cp, ip, FaceResolver.ResolveEyeFace(faces, ip, usesParts: true))
             .GetOpenRate(0, 0, BlinkTiming.GetDefaultSeconds(cp.Directory, 0), BlinkTiming.GetDefaultSeconds(cp.Directory, 1));
 
         string? Part(PartKind k) => TachiePaths.MapPart(FaceResolver.ResolvePart(k, faces, ip), tachieDirectory, k, cp);
@@ -136,7 +136,7 @@ internal sealed class ExTachieSource : ITachieSource2
             var path = k switch
             {
                 PartKind.Eye => GetAnimatedPartsFile(eyeFile, eyePartsCount, eyeOpenRate),
-                PartKind.Mouth => GetMouthFile(desc, cp, primary),
+                PartKind.Mouth => GetMouthFile(desc, cp, mouthFace),
                 _ => Part(k),
             };
             var (x, y) = ip.GetOffset(k);

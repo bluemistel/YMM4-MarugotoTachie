@@ -20,7 +20,7 @@ internal sealed class PartExtractor
         public int End => Item.Frame + Item.Length;
     }
 
-    sealed record Addition(Source Source, HashSet<PartKind> Parts, PartExtractionPlace Place);
+    sealed record Addition(Source Source, TimelineFace Face);
 
     readonly Timeline timeline;
     readonly List<Source> sources;
@@ -92,7 +92,7 @@ internal sealed class PartExtractor
             if (character == null)
                 continue;
             var face = parameter as ExFaceParameter;
-            faces[item] = (character, new TimelineFace(item.Layer, item.Frame, item.Frame + item.Length, GetParts(face), effects is null or { Count: 0 } && IsNeutral(face), face == null ? null : item));
+            faces[item] = (character, CreateFace(item, face, GetParts(face)) with { EffectOwner = effects is null or { Count: 0 } ? null : item });
         }
 
         foreach (var source in sources)
@@ -107,24 +107,26 @@ internal sealed class PartExtractor
             var others = faces.Where(x => !ReferenceEquals(x.Key, source.Item) && x.Value.Character == source.Character && x.Value.Face.Overlaps(start, end)).Select(x => x.Value.Face).ToList();
             bool isRemovedHere = isRemoved && source.Parameter is ExFaceParameter;
             // 表示されていないアイテムからは、表示されていない表情アイテムを作る。見た目には関係しない
-            var place = PartExtractionPlan.Find(source.Item.Layer, source.IsVisible ? self : null, source.IsVisible ? others : [], extracted, isRemovedHere, IsFree)
+            if (!source.IsVisible)
+                (self, others) = (null, []);
+            // 目と口のアニメーションは、その部位と一緒に移す
+            var face = CreateFace(source.Item, source.Parameter as ExFaceParameter, extracted);
+            face = face with { Eye = extracted.Contains(PartKind.Eye) ? face.Eye : null, Mouth = extracted.Contains(PartKind.Mouth) ? face.Mouth : null };
+            var remaining = isRemovedHere && self != null ? self with { Parts = self.Parts.Where(p => !extracted.Contains(p.Key)).ToDictionary() } : self;
+            var place = PartExtractionPlan.Find(source.Item.Layer, self, remaining, others, face, IsFree)
                 ?? throw new InvalidOperationException("空いているレイヤーがありません。");
-            additions.Add(new Addition(source, extracted, place));
+            additions.Add(new Addition(source, place.Face));
             if (source.IsVisible)
             {
                 AddWarnings(source, others, place);
-                if (isRemovedHere && self != null)
-                    faces[source.Item] = (source.Character, self with { Parts = [.. self.Parts.Except(extracted)] });
-                faces[additions[^1]] = (source.Character, CreateFace());
+                if (remaining != null)
+                    faces[source.Item] = (source.Character, remaining);
+                faces[additions[^1]] = (source.Character, place.Face);
             }
-
-            // 上に置くときも、目や口を抜き出すとアニメーションの設定を一緒に移す
-            TimelineFace CreateFace() => new(place.Layer, start, end, extracted,
-                place.Primary?.IsNeutral ?? (self == null || self.IsNeutral || !extracted.Overlaps([PartKind.Eye, PartKind.Mouth])), place.Primary?.Settings);
 
             bool IsFree(int layer) => timeline.LayerSettings.IsVisibles[layer]
                 && !timeline.Items.Any(x => x.Layer == layer && x.Frame < end && start < x.Frame + x.Length)
-                && !additions.Any(x => x.Place.Layer == layer && x.Source.Item.Frame < end && start < x.Source.End);
+                && !additions.Any(x => x.Face.Layer == layer && x.Source.Item.Frame < end && start < x.Source.End);
         }
         return [.. warnings.Distinct()];
 
@@ -149,8 +151,14 @@ internal sealed class PartExtractor
         }
     }
 
-    static bool IsNeutral(ExFaceParameter? face)
-        => face == null || (face.EyeAnimation == ExEyeAnimation.Default && face.MouthAnimation == ExMouthAnimation.VowelLipSyncPriority);
+    /// <summary>エフェクトを除いた表情。アニメーションは、見た目が同じかを値で比べられるようにする。</summary>
+    static TimelineFace CreateFace(IItem item, ExFaceParameter? face, HashSet<PartKind> parts) => new(
+        item.Layer, item.Frame, item.Frame + item.Length,
+        parts.ToDictionary(x => x, x => GetParameter(item).Parameter?.GetPart(x) ?? string.Empty),
+        // まばたきの時刻は、間隔と、表情アイテムの開始時刻で決まる
+        face is { HasEyeAnimation: true } ? (face.EyeAnimation, face.BlinkInterval, item.Frame) : null,
+        face is { HasMouthAnimation: true } ? face.MouthAnimation : null,
+        null);
 
     /// <summary>
     /// <see cref="Plan"/> で決めたとおりに、表情アイテムを作って元のアイテムから部位を外す。
@@ -167,11 +175,11 @@ internal sealed class PartExtractor
         {
             foreach (var (addition, item) in items)
             {
-                if (!timeline.TryAddItems([item], addition.Source.Item.Frame, addition.Place.Layer, false))
+                if (!timeline.TryAddItems([item], addition.Source.Item.Frame, addition.Face.Layer, false))
                     throw new InvalidOperationException("空いているレイヤーがありません。");
                 if (!isRemoved || addition.Source.Parameter is not ExFaceParameter)
                     continue;
-                foreach (var kind in addition.Parts)
+                foreach (var kind in addition.Face.Parts.Keys)
                 {
                     removed.Add((addition.Source.Parameter, kind, addition.Source.Parameter.GetPart(kind)));
                     addition.Source.Parameter.SetPart(kind, null);
@@ -194,25 +202,23 @@ internal sealed class PartExtractor
         }
         // TryAddItems は、指定したレイヤーに置けないと別のレイヤーに置いて true を返す
         return items.All(x => timeline.Items.Contains(x.Item)
-            && x.Item.Layer == x.Addition.Place.Layer && x.Item.Frame == x.Addition.Source.Item.Frame && x.Item.Length == x.Addition.Source.Item.Length);
+            && x.Item.Layer == x.Addition.Face.Layer && x.Item.Frame == x.Addition.Source.Item.Frame && x.Item.Length == x.Addition.Source.Item.Length);
     }
 
     static TachieFaceItem CreateItem(Addition addition)
     {
-        var (source, parts, place) = addition;
+        var (source, extracted) = addition;
         var parameter = new ExFaceParameter();
-        foreach (var kind in parts)
-            parameter.SetPart(kind, source.Parameter.GetPart(kind));
-        var primary = place.Primary?.Settings as IItem;
-        if ((primary == null ? source.Parameter : GetParameter(primary).Parameter) is ExFaceParameter face)
+        foreach (var (kind, path) in extracted.Parts)
+            parameter.SetPart(kind, path);
+        if (source.Parameter is ExFaceParameter face)
         {
-            // まばたき・口の設定は、その部位と一緒に移す。いちばん下に来るときは、いま使われている設定をすべて引き継ぐ
-            if (primary != null || parts.Contains(PartKind.Eye))
+            if (extracted.Eye != null)
             {
                 parameter.EyeAnimation = face.EyeAnimation;
                 parameter.BlinkInterval = face.BlinkInterval;
             }
-            if (primary != null || parts.Contains(PartKind.Mouth))
+            if (extracted.Mouth != null)
                 parameter.MouthAnimation = face.MouthAnimation;
         }
 
@@ -223,14 +229,14 @@ internal sealed class PartExtractor
             TachieFaceEffects = [],
             Frame = source.Item.Frame,
             Length = source.Item.Length,
-            Layer = place.Layer,
+            Layer = extracted.Layer,
             IsHidden = !source.IsVisible,
         };
         // 使われるのはいちばん下の表情アイテムのエフェクトだけなので、二重には掛からない
-        if (primary != null)
+        if (extracted.EffectOwner is IItem owner)
         {
-            item.KeyFrames.CopyFrom(primary.KeyFrames);
-            var effects = primary switch
+            item.KeyFrames.CopyFrom(owner.KeyFrames);
+            var effects = owner switch
             {
                 TachieFaceItem x => x.TachieFaceEffects,
                 VoiceItem x => x.TachieFaceEffects,

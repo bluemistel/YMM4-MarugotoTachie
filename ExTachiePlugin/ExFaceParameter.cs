@@ -41,5 +41,9 @@ public sealed class ExFaceParameter : ExPartsParameterBase, ITachieFaceParameter
     public ExMouthAnimation MouthAnimation { get => mouthAnimation; set => Set(ref mouthAnimation, value); }
     ExMouthAnimation mouthAnimation = ExMouthAnimation.VowelLipSyncPriority;
 
+    internal bool HasEyeAnimation => EyeAnimation != ExEyeAnimation.Default;
+
+    internal bool HasMouthAnimation => MouthAnimation != ExMouthAnimation.VowelLipSyncPriority;
+
     protected override IEnumerable<IAnimatable> GetAnimatables() => [];
 }
