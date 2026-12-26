@@ -11,7 +11,8 @@ namespace ExTachie;
 /// </summary>
 public sealed class ExTachiePlugin : ITachiePlugin
 {
-    public string Name => "拡張動く立ち絵";
+    // 表示名。保存データは型名とアセンブリ名で記録されるので、名前空間・クラス名・アセンブリ名は変えない
+    public string Name => "Marugoto";
 
     public bool HasScriptFile => false;
 

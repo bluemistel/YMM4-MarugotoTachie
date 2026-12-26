@@ -11,7 +11,7 @@ using YukkuriMovieMaker.Plugin.Voice;
 
 namespace ExTachie.Rendering;
 
-/// <summary>拡張動く立ち絵の描画。</summary>
+/// <summary>立ち絵の描画。</summary>
 internal sealed class ExTachieSource : ITachieSource2
 {
     /// <summary>再生中に描画に失敗したあと、もう一度試すまでの時間（ミリ秒）。</summary>

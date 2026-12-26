@@ -6,7 +6,7 @@ namespace ExTachie;
 internal sealed class ExTachieSettings : SettingsBase<ExTachieSettings>
 {
     public override SettingsCategory Category => SettingsCategory.Tachie;
-    public override string Name => "拡張動く立ち絵";
+    public override string Name => "Marugoto";
     public override bool HasSettingView => false;
     public override object? SettingView => null;
 

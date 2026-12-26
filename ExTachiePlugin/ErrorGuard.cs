@@ -11,7 +11,7 @@ namespace ExTachie;
 /// </summary>
 internal static class ErrorGuard
 {
-    public const string Caption = "拡張動く立ち絵";
+    public const string Caption = "Marugoto";
 
     const int MaxLoggedErrors = 200;
     static readonly TimeSpan logInterval = TimeSpan.FromMinutes(1);
