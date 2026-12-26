@@ -1,7 +1,9 @@
 using ExTachie.Rendering;
 using YukkuriMovieMaker.Commons;
 using YukkuriMovieMaker.Exo;
+using YukkuriMovieMaker.Plugin;
 using YukkuriMovieMaker.Plugin.Tachie;
+using YukkuriMovieMaker.Plugin.Update;
 
 namespace ExTachie;
 
@@ -13,6 +15,15 @@ public sealed class ExTachiePlugin : ITachiePlugin
 {
     // 表示名。保存データは型名とアセンブリ名で記録されるので、名前空間・クラス名・アセンブリ名は変えない
     public string Name => "Marugoto";
+
+    /// <summary>素材の一覧に表示される作者名。</summary>
+    public PluginDetailsAttribute? Details { get; } = new() { AuthorName = "あおもや" };
+
+    // プラグインポータルのアップデート確認。GitHub の Releases のタグ（v0.1.0 など）と、csproj の Version を比べる。
+    // 生成しただけでは通信しない。Updater は YMM4 の Beta 版の API なので、CS0618 の警告を止める
+#pragma warning disable CS0618
+    public IPluginUpdater? Updater { get; } = new GitHubReleasesPluginUpdater<ExTachiePlugin>("bluemistel", "YMM4-MarugotoTachie");
+#pragma warning restore CS0618
 
     public bool HasScriptFile => false;
 
