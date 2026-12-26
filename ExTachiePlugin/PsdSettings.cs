@@ -75,7 +75,7 @@ internal sealed record PsdAnimationSet
 
     public PsdVowels Vowels { get; init; } = new();
 
-    /// <summary>まばたきの開始と間隔（秒）。0 ならキャラクターの設定を使う。</summary>
+    /// <summary>まばたきの開始と間隔（秒）。0 ならキャラクターの設定を使う。どこにも開始がなければ、間隔と同じにする。</summary>
     public double BlinkStart { get; init; }
     public double BlinkInterval { get; init; }
 

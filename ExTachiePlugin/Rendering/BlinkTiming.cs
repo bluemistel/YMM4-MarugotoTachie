@@ -22,6 +22,7 @@ internal readonly record struct BlinkTiming(double Time, ExEyeAnimation Mode, do
     /// <summary>
     /// 目の開き具合（1で開いている、0で閉じている）。
     /// 間隔は、表情アイテム、立ち絵アイテム、パーツごとの設定、キャラクターの設定、既定値の順に優先する。0 は設定していないものとして扱う。
+    /// 開始も同じ順に優先する。間隔だけが設定されているときは、開始を間隔と同じにする（既定値を使うと、設定した秒数より後に最初のまばたきをする）。
     /// </summary>
     /// <param name="ownStart">パーツごとの設定。</param>
     /// <param name="defaultStart">どこにも設定がないときの値。</param>
@@ -38,7 +39,9 @@ internal readonly record struct BlinkTiming(double Time, ExEyeAnimation Mode, do
             case ExEyeAnimation.BlinkAtStart when !IsFaceHeld && FaceStart is { } faceStart && Time >= faceStart && Time < faceStart + Duration:
                 return GetBlink(faceStart, double.MaxValue / 4);
         }
-        return GetBlink(FirstSet(ItemStart, ownStart, CharacterStart, defaultStart), FirstSet(ItemInterval, ownInterval, CharacterInterval, defaultInterval));
+        double interval = FirstSet(ItemInterval, ownInterval, CharacterInterval, 0);
+        double start = FirstSet(ItemStart, ownStart, CharacterStart, interval > 0 ? interval : defaultStart);
+        return GetBlink(start, interval > 0 ? interval : defaultInterval);
     }
 
     static double FirstSet(double item, double own, double character, double defaultValue)

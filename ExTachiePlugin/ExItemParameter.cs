@@ -49,7 +49,7 @@ public sealed partial class ExItemParameter : ExPartsParameterBase, ITachieItemP
 
     // ---------------- まばたき ----------------
 
-    [Display(GroupName = BlinkGroup, Name = "まばたき開始", Description = "最初にまばたきする時間。0のときはキャラクターの設定を使う", Order = 200)]
+    [Display(GroupName = BlinkGroup, Name = "まばたき開始", Description = "最初にまばたきする時間。0のときはキャラクターの設定を使う。キャラクターの設定も0なら「まばたき間隔」と同じ", Order = 200)]
     [TextBoxSlider("F2", "秒", 0, 10)]
     [Range(0, 100000)]
     public double BlinkStart { get => blinkStart; set => Set(ref blinkStart, Math.Max(0, value)); }

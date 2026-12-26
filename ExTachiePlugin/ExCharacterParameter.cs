@@ -24,7 +24,7 @@ public sealed class ExCharacterParameter : Animatable, ITachieCharacterParameter
     public string? Directory { get => directory; set => Set(ref directory, value); }
     string? directory;
 
-    [Display(GroupName = BaseGroup, Name = "まばたき開始", Description = "最初にまばたきする時間。0のときはキャラクターごとに5～10秒の間で決まる", Order = 1)]
+    [Display(GroupName = BaseGroup, Name = "まばたき開始", Description = "最初にまばたきする時間。0のときは「まばたき間隔」と同じ。「まばたき間隔」も0なら、キャラクターごとに5～10秒の間で決まる", Order = 1)]
     [TextBoxSlider("F2", "秒", 0, 10)]
     [Range(0, 100000)]
     [DefaultValue(0.0)]
