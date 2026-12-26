@@ -36,10 +36,14 @@
                     <TextBlock x:Name="message" DockPanel.Dock="Top" Margin="6" Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" />
                     <ListBox x:Name="list" BorderThickness="0" Focusable="False" IsSynchronizedWithCurrentItem="False" HorizontalContentAlignment="Stretch"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling"
-                             PreviewMouseLeftButtonUp="OnListMouseUp">
+                             PreviewMouseLeftButtonUp="OnListMouseUp" MouseLeave="OnListMouseLeave">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <TextBlock Text="{Binding Mode=OneWay}" ToolTip="{Binding Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Mode=OneWay}" TextTrimming="CharacterEllipsis">
+                                    <TextBlock.ToolTip>
+                                        <ToolTip Content="{Binding Mode=OneWay}" Opened="OnItemToolTipOpened" />
+                                    </TextBlock.ToolTip>
+                                </TextBlock>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>

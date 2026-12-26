@@ -23,6 +23,7 @@ internal sealed partial class SearchableComboBox : UserControl
     IReadOnlyList<string> items = [];
     string? selectedItem;
     bool isDisplayPressed;
+    ToolTip? itemToolTip;
     Window? wheelWindow;
 
     /// <summary>一覧を開くたびに呼ばれる。null を返すと開かない。</summary>
@@ -75,7 +76,30 @@ internal sealed partial class SearchableComboBox : UserControl
         popup.IsOpen = true;
     });
 
-    void Close() => popup.IsOpen = false;
+    void Close()
+    {
+        HideItemToolTip();
+        popup.IsOpen = false;
+    }
+
+    /// <summary>
+    /// 項目のツールチップは一覧とは別のウィンドウなので、一覧が消えたあとも、選んだ項目の反映が終わるまで残って見える。
+    /// IsOpen を false にしてもすぐには消えないので、ウィンドウを直接隠す。
+    /// </summary>
+    void HideItemToolTip()
+    {
+        if (itemToolTip is not { } toolTip)
+            return;
+        itemToolTip = null;
+        if (PresentationSource.FromVisual(toolTip) is HwndSource source)
+            ShowWindow(source.Handle, 0);
+        toolTip.IsOpen = false;
+    }
+
+    /// <summary>外側をクリックすると、Popup は <see cref="Close"/> を通らずに閉じる。</summary>
+    void OnListMouseLeave(object sender, MouseEventArgs e) => HideItemToolTip();
+
+    void OnItemToolTipOpened(object sender, RoutedEventArgs e) => itemToolTip = sender as ToolTip;
 
     /// <summary>標準のコンボボックスと同じく、一覧を開いている間は設定欄をスクロールしない。</summary>
     protected override void OnMouseWheel(MouseWheelEventArgs e)
@@ -110,6 +134,10 @@ internal sealed partial class SearchableComboBox : UserControl
 
     [LibraryImport("user32.dll")]
     private static partial nint SetFocus(nint hWnd);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool ShowWindow(nint hWnd, int command);
 
     // ---------------- 閉じたあとのホイール ----------------
 
