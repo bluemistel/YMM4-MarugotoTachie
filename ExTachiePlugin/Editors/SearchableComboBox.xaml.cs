@@ -21,6 +21,7 @@ internal sealed partial class SearchableComboBox : UserControl
     const int PageSize = 10;
 
     IReadOnlyList<string> items = [];
+    readonly ToolTip displayToolTip = new();
     string? selectedItem;
     bool isDisplayPressed;
     ToolTip? itemToolTip;
@@ -47,7 +48,8 @@ internal sealed partial class SearchableComboBox : UserControl
             selectedItem = value;
             display.ItemsSource = value == null ? null : new[] { value };
             display.SelectedIndex = value == null ? -1 : 0;
-            display.ToolTip = value;
+            displayToolTip.Content = value;
+            display.ToolTip = value == null ? null : displayToolTip;
         }
     }
 
@@ -73,6 +75,7 @@ internal sealed partial class SearchableComboBox : UserControl
         searchBox.Clear();
         Filter();
         InputManager.Current.PreNotifyInput += OnPreNotifyInput;
+        HideToolTip(displayToolTip);
         popup.IsOpen = true;
     });
 
@@ -82,15 +85,17 @@ internal sealed partial class SearchableComboBox : UserControl
         popup.IsOpen = false;
     }
 
-    /// <summary>
-    /// 項目のツールチップは一覧とは別のウィンドウなので、一覧が消えたあとも、選んだ項目の反映が終わるまで残って見える。
-    /// IsOpen を false にしてもすぐには消えないので、ウィンドウを直接隠す。
-    /// </summary>
+    /// <summary>項目のツールチップは一覧とは別のウィンドウなので、一覧が消えたあとも、選んだ項目の反映が終わるまで残って見える。</summary>
     void HideItemToolTip()
     {
-        if (itemToolTip is not { } toolTip)
-            return;
+        if (itemToolTip is { } toolTip)
+            HideToolTip(toolTip);
         itemToolTip = null;
+    }
+
+    /// <summary>IsOpen を false にしてもすぐには消えないので、ウィンドウを直接隠す。</summary>
+    static void HideToolTip(ToolTip toolTip)
+    {
         if (PresentationSource.FromVisual(toolTip) is HwndSource source)
             ShowWindow(source.Handle, 0);
         toolTip.IsOpen = false;
@@ -98,6 +103,9 @@ internal sealed partial class SearchableComboBox : UserControl
 
     /// <summary>外側をクリックすると、Popup は <see cref="Close"/> を通らずに閉じる。</summary>
     void OnListMouseLeave(object sender, MouseEventArgs e) => HideItemToolTip();
+
+    /// <summary>表示の欄のツールチップも別のウィンドウなので、一覧を開いている間は出さない。欄をクリックして閉じると、一覧より後に消える。</summary>
+    void OnDisplayToolTipOpening(object sender, ToolTipEventArgs e) => e.Handled |= popup.IsOpen;
 
     void OnItemToolTipOpened(object sender, RoutedEventArgs e) => itemToolTip = sender as ToolTip;
 

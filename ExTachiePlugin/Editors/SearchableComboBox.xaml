@@ -8,7 +8,7 @@
         <!-- 選んでいる項目の表示だけに使う。一覧は下の Popup に出す -->
         <ComboBox x:Name="display" VerticalContentAlignment="Center" IsSynchronizedWithCurrentItem="False"
                   PreviewMouseLeftButtonDown="OnDisplayMouseDown" PreviewMouseLeftButtonUp="OnDisplayMouseUp" MouseLeave="OnDisplayMouseLeave"
-                  PreviewKeyDown="OnDisplayKeyDown" DropDownOpened="OnDisplayDropDownOpened" />
+                  PreviewKeyDown="OnDisplayKeyDown" DropDownOpened="OnDisplayDropDownOpened" ToolTipOpening="OnDisplayToolTipOpening" />
         <Popup x:Name="popup" Placement="Bottom" PlacementTarget="{Binding ElementName=display}" StaysOpen="False" AllowsTransparency="True" PopupAnimation="None"
                Opened="OnPopupOpened" Closed="OnPopupClosed">
             <Border MinWidth="{Binding ElementName=display, Path=ActualWidth}" MaxHeight="{Binding ElementName=display, Path=MaxDropDownHeight}" BorderThickness="1"
