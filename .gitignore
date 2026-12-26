@@ -1,0 +1,31 @@
+# ビルド
+[Bb]in/
+[Oo]bj/
+*.user
+*.suo
+.vs/
+*.log
+
+# 配布用のファイル
+publish/
+*.ymme
+
+# 作業前の控え（YMM4 の設定を含む）
+変更前_*/
+
+# 配布されている立ち絵素材
+TestAssets/
+*.psd
+*.psb
+*.wav
+*.mp3
+*.mp4
+*.ymmp
+*.dll
+
+# 画面の見本と画像
+モック/
+
+# 一時ファイル
+*.tmp
+*.bak

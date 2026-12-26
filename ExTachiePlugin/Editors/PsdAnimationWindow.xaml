@@ -1,0 +1,125 @@
+<Window x:Class="ExTachie.Editors.PsdAnimationWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="1080" Height="720" MinWidth="860" MinHeight="480" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Grid Margin="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="280" MinWidth="200" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="428" />
+            <ColumnDefinition Width="*" MinWidth="180" />
+        </Grid.ColumnDefinitions>
+
+        <DockPanel x:Name="treePanel">
+            <TextBlock DockPanel.Dock="Top" Text="レイヤー（ドラッグか右クリックで枠に入れる）" Margin="0,0,0,4" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+        <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Stretch" Background="Transparent" Focusable="False" />
+
+        <DockPanel Grid.Column="2">
+            <UniformGrid DockPanel.Dock="Top" Rows="1" HorizontalAlignment="Left">
+                <RadioButton x:Name="eyeTab" Style="{DynamicResource {x:Type ToggleButton}}" Content="目パチ" Padding="16,3" Focusable="False" Checked="OnKindChecked" />
+                <RadioButton x:Name="mouthTab" Style="{DynamicResource {x:Type ToggleButton}}" Content="口パク" Padding="16,3" Focusable="False" Checked="OnKindChecked" />
+            </UniformGrid>
+
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                <Button x:Name="saveButton" DockPanel.Dock="Right" Content="保存" Padding="20,3" Click="OnSaveClick" />
+                <TextBlock x:Name="status" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
+            </DockPanel>
+
+            <Border x:Name="guessArea" DockPanel.Dock="Top" Margin="0,6,0,0" Padding="8" BorderThickness="1" BorderBrush="#80808080" CornerRadius="4" Background="#18808080"
+                    AllowDrop="True" DragEnter="OnDropAreaDragEnter" DragLeave="OnDropAreaDragLeave" DragOver="OnGuessDragOver" Drop="OnGuessDrop">
+                <TextBlock x:Name="guessHint" TextWrapping="Wrap" TextAlignment="Center" />
+            </Border>
+
+            <DockPanel DockPanel.Dock="Top" Margin="0,6,0,0">
+                <StackPanel DockPanel.Dock="Right" Margin="4,0,0,0">
+                    <Button Content="追加" Padding="10,1" Click="OnAddClick" />
+                    <Button x:Name="removeButton" Content="削除" Padding="10,1" Margin="0,4,0,0" Click="OnRemoveClick" />
+                </StackPanel>
+                <ListBox x:Name="setList" Height="84" SelectionChanged="OnSetSelectionChanged" />
+            </DockPanel>
+
+            <ScrollViewer x:Name="slotPanel" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0">
+                <StackPanel>
+                    <UniformGrid x:Name="mouthModeRow" Rows="1" HorizontalAlignment="Left" Margin="0,0,0,4">
+                        <RadioButton x:Name="volumeMode" Style="{DynamicResource {x:Type ToggleButton}}" Content="音量" Padding="12,2" Focusable="False" Checked="OnMouthModeChecked" />
+                        <RadioButton x:Name="vowelMode" Style="{DynamicResource {x:Type ToggleButton}}" Content="あいうえお" Padding="12,2" Focusable="False" Checked="OnMouthModeChecked" />
+                    </UniformGrid>
+                    <ItemsControl x:Name="slotList" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Width="{Binding Width}" MinHeight="96" Margin="0,0,4,6" Padding="4" BorderThickness="1" BorderBrush="#80808080" CornerRadius="4" Background="#10808080"
+                                        AllowDrop="True" DragEnter="OnDropAreaDragEnter" DragLeave="OnDropAreaDragLeave" DragOver="OnSlotDragOver" Drop="OnSlotDrop">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" Margin="2,0,0,3" />
+                                        <Grid>
+                                            <TextBlock Text="{Binding Hint}" Opacity="0.6" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" FontSize="11" />
+                                            <ItemsControl ItemsSource="{Binding Tiles}" Focusable="False">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Width="64" Margin="0,0,4,0" Background="Transparent" ToolTip="{Binding Name}"
+                                                                    PreviewMouseLeftButtonDown="OnTileMouseDown" PreviewMouseLeftButtonUp="OnTileMouseUp">
+                                                            <Grid Width="64" Height="64">
+                                                                <Border Background="#60808080" CornerRadius="3">
+                                                                    <Image Source="{Binding Thumbnail}" Stretch="Uniform" StretchDirection="DownOnly" Margin="2" RenderOptions.BitmapScalingMode="HighQuality" />
+                                                                </Border>
+                                                                <TextBlock Text="見つかりません" FontSize="10" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Visibility="{Binding MissingVisibility}" />
+                                                                <Button Content="×" Width="18" Height="18" Padding="0" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Top" Focusable="False"
+                                                                        Click="OnTileRemoveClick" ToolTip="この枠から外す" />
+                                                            </Grid>
+                                                            <TextBlock Text="{Binding Name}" FontSize="10" TextTrimming="CharacterEllipsis" TextAlignment="Center" />
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Grid>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Grid x:Name="blinkRow">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="60" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="60" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="まばたき開始" VerticalAlignment="Center" Margin="2,0,6,0" />
+                        <TextBox x:Name="blinkStartBox" Text="0" Grid.Column="1" TextChanged="OnBlinkTextChanged" />
+                        <TextBlock Grid.Column="2" Text="秒　まばたき間隔" VerticalAlignment="Center" Margin="4,0,6,0" />
+                        <TextBox x:Name="blinkIntervalBox" Text="0" Grid.Column="3" TextChanged="OnBlinkTextChanged" />
+                        <TextBlock Grid.Column="4" Text="秒" VerticalAlignment="Center" Margin="4,0,0,0" />
+                        <TextBlock Grid.Row="1" Grid.ColumnSpan="5" Text="0のときはキャラクターの設定を使う" Opacity="0.6" FontSize="11" Margin="2,2,0,0" />
+                    </Grid>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+
+        <DockPanel Grid.Column="3" Margin="8,0,0,0">
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                <ToggleButton x:Name="playButton" Content="一時停止" IsChecked="True" Padding="10,2" Click="OnPlayClick" />
+                <CheckBox x:Name="wholeCheck" DockPanel.Dock="Right" Content="全体を表示" VerticalAlignment="Center" Click="OnWholeClick" />
+                <TextBlock x:Name="previewCaption" VerticalAlignment="Center" Margin="10,0" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+            <Border Background="#60808080" CornerRadius="4">
+                <Image x:Name="previewImage" Stretch="Uniform" Margin="4" RenderOptions.BitmapScalingMode="HighQuality" />
+            </Border>
+        </DockPanel>
+    </Grid>
+</Window>

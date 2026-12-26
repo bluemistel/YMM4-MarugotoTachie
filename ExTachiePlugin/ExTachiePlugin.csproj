@@ -1,0 +1,81 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+    <AssemblyName>ExTachiePlugin</AssemblyName>
+    <RootNamespace>ExTachie</RootNamespace>
+    <Version>0.1.0</Version>
+    <Authors>bluemistel</Authors>
+    <Product>拡張動く立ち絵</Product>
+    <Description>動く立ち絵に追加パーツ・パーツの位置調整・部位ごとのエフェクト・表情の維持・複数の立ち絵を足した YMM4 立ち絵プラグイン</Description>
+    <NeutralLanguage>ja-JP</NeutralLanguage>
+
+    <!-- YMM4 インストールパス -->
+    <YMM4_PATH>C:\tools\YukkuriMovieMaker_Dev</YMM4_PATH>
+    <!-- プラグインフォルダ名 -->
+    <Ymm4PluginFolderName>ExTachiePlugin</Ymm4PluginFolderName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 部位を表情アイテムに抜き出す処理（PartExtractor）で、タイムラインとアイテムのクラスを使う -->
+    <Reference Include="YukkuriMovieMaker">
+      <HintPath>$(YMM4_PATH)\YukkuriMovieMaker.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="YukkuriMovieMaker.Plugin">
+      <HintPath>$(YMM4_PATH)\YukkuriMovieMaker.Plugin.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="YukkuriMovieMaker.Controls">
+      <HintPath>$(YMM4_PATH)\YukkuriMovieMaker.Controls.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="YukkuriMovieMaker.Plugin.Tachie.Psd">
+      <HintPath>$(YMM4_PATH)\YukkuriMovieMaker.Plugin.Tachie.Psd.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(YMM4_PATH)\Newtonsoft.Json.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Vortice.Direct2D1">
+      <HintPath>$(YMM4_PATH)\Vortice.Direct2D1.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Vortice.Mathematics">
+      <HintPath>$(YMM4_PATH)\Vortice.Mathematics.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Vortice.DirectX">
+      <HintPath>$(YMM4_PATH)\Vortice.DirectX.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="SharpGen.Runtime">
+      <HintPath>$(YMM4_PATH)\SharpGen.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="SharpGen.Runtime.COM">
+      <HintPath>$(YMM4_PATH)\SharpGen.Runtime.COM.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- ビルド後に YMM4 プラグインフォルダへ自動コピー -->
+  <Target Name="CopyToYmm4PluginDir" AfterTargets="Build" Condition="'$(SkipPluginCopy)' != 'true'">
+    <MakeDir Directories="$(YMM4_PATH)\user\plugin\$(Ymm4PluginFolderName)" />
+    <ItemGroup>
+      <SourceFiles Include="$(TargetDir)**\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(SourceFiles)"
+          DestinationFiles="@(SourceFiles->'$(YMM4_PATH)\user\plugin\$(Ymm4PluginFolderName)\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+    <Message Text="Copied to $(YMM4_PATH)\user\plugin\$(Ymm4PluginFolderName)" Importance="high" />
+  </Target>
+
+</Project>

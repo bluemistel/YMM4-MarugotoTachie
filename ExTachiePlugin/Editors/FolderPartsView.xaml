@@ -1,0 +1,52 @@
+<UserControl x:Class="ExTachie.Editors.FolderPartsView" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:ExTachie.Editors">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <DockPanel x:Name="toolbar" Margin="0,0,0,2">
+            <Button x:Name="windowButton" DockPanel.Dock="Right" Content="別ウィンドウ" Padding="6,0" Margin="4,0,0,0" Click="OnWindowClick"
+                    ToolTip="パーツの一覧を別のウィンドウで開く" />
+            <UniformGrid Rows="1" HorizontalAlignment="Left">
+                <RadioButton x:Name="partsTab" Style="{DynamicResource {x:Type ToggleButton}}" Content="パーツ" Padding="10,2" Focusable="False" Checked="OnTabChecked" />
+                <RadioButton x:Name="favoriteTab" Style="{DynamicResource {x:Type ToggleButton}}" Content="お気に入り" Padding="10,2" Focusable="False" Checked="OnTabChecked" />
+            </UniformGrid>
+        </DockPanel>
+
+        <Grid x:Name="body" Grid.Row="1">
+            <Grid x:Name="content">
+                <!-- 別ウィンドウでは ScrollViewer に入れる。設定欄で使うと、スクロールしなくてもホイールの入力が止まる -->
+                <Border x:Name="partsPanel">
+                    <StackPanel x:Name="partsList" />
+                </Border>
+                <local:FavoriteListView x:Name="favoriteView" Visibility="Collapsed" TileMouseDown="OnTileMouseDown" TileHovered="OnTileHovered" Scrolled="HidePreview"
+                                        TileRemoving="OnTileRemoving" GroupMenuOpening="OpenGroupMenu" TabChanged="OnFavoriteTabChanged" />
+            </Grid>
+            <TextBlock x:Name="message" Margin="4" Opacity="0.7" TextWrapping="Wrap" Visibility="Collapsed" />
+        </Grid>
+
+        <local:NoticeBar x:Name="notice" Grid.Row="2" />
+
+        <Thumb x:Name="heightThumb" Grid.Row="3" Height="6" Cursor="SizeNS" DragDelta="OnHeightDragDelta" ToolTip="ドラッグで高さを変える">
+            <Thumb.Template>
+                <ControlTemplate TargetType="Thumb">
+                    <Border Background="Transparent">
+                        <Border Height="2" Width="40" Background="#80808080" CornerRadius="1" />
+                    </Border>
+                </ControlTemplate>
+            </Thumb.Template>
+        </Thumb>
+
+        <Button x:Name="extractButton" Grid.Row="4" Content="部位を表情アイテムに抜き出す" Margin="0,2,0,0" MinHeight="22" Click="OnExtractClick"
+                ToolTip="選んだ部位だけの表情アイテムを、同じ位置に作る" />
+
+        <local:HoverPreviewPopup x:Name="previewPopup" />
+    </Grid>
+</UserControl>

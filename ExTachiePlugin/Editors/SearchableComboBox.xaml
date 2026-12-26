@@ -1,0 +1,50 @@
+<UserControl x:Class="ExTachie.Editors.SearchableComboBox" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:g="clr-namespace:YukkuriMovieMaker.Resources.Localization;assembly=YukkuriMovieMaker.Plugin"
+             xmlns:icons="clr-namespace:YukkuriMovieMaker.Resources.Icons;assembly=YukkuriMovieMaker.Plugin"
+             Focusable="False">
+    <Grid>
+        <!-- 選んでいる項目の表示だけに使う。一覧は下の Popup に出す -->
+        <ComboBox x:Name="display" VerticalContentAlignment="Center" IsSynchronizedWithCurrentItem="False"
+                  PreviewMouseLeftButtonDown="OnDisplayMouseDown" PreviewMouseLeftButtonUp="OnDisplayMouseUp" MouseLeave="OnDisplayMouseLeave"
+                  PreviewKeyDown="OnDisplayKeyDown" DropDownOpened="OnDisplayDropDownOpened" />
+        <Popup x:Name="popup" Placement="Bottom" PlacementTarget="{Binding ElementName=display}" StaysOpen="False" AllowsTransparency="True" PopupAnimation="None"
+               Opened="OnPopupOpened" Closed="OnPopupClosed">
+            <Border MinWidth="{Binding ElementName=display, Path=ActualWidth}" MaxHeight="{Binding ElementName=display, Path=MaxDropDownHeight}" BorderThickness="1"
+                    Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}" BorderBrush="{DynamicResource {x:Static SystemColors.WindowFrameBrushKey}}"
+                    PreviewMouseUp="OnPopupMouseUp">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" Height="24">
+                        <TextBox x:Name="searchBox" VerticalContentAlignment="Center" Padding="19,0,0,0" BorderThickness="0,0,0,1"
+                                 TextChanged="OnSearchTextChanged" PreviewKeyDown="OnSearchKeyDown" />
+                        <TextBlock Text="{x:Static g:Texts.SearchTextBoxText}" VerticalAlignment="Center" Margin="22,0,0,0" IsHitTestVisible="False"
+                                   Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ElementName=searchBox, Path=Text}" Value="">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <ContentPresenter Content="{DynamicResource {x:Static icons:IconKeys.Magnify}}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4" IsHitTestVisible="False" />
+                    </Grid>
+                    <TextBlock x:Name="message" DockPanel.Dock="Top" Margin="6" Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" />
+                    <ListBox x:Name="list" BorderThickness="0" Focusable="False" IsSynchronizedWithCurrentItem="False" HorizontalContentAlignment="Stretch"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling"
+                             PreviewMouseLeftButtonUp="OnListMouseUp">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Mode=OneWay}" ToolTip="{Binding Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+        </Popup>
+    </Grid>
+</UserControl>
