@@ -24,6 +24,8 @@ internal sealed partial class SearchableComboBox : UserControl
     readonly ToolTip displayToolTip = new();
     string? selectedItem;
     bool isDisplayPressed;
+    /// <summary>一覧を開いている間に、最後にマウスを押した時刻。同じ押下かどうかの判定に使う。</summary>
+    int? pressWhileOpen;
     ToolTip? itemToolTip;
     Window? wheelWindow;
 
@@ -74,7 +76,10 @@ internal sealed partial class SearchableComboBox : UserControl
         items = loaded;
         searchBox.Clear();
         Filter();
+        // Closed が発生する前に開き直しても、二重に登録しない
+        InputManager.Current.PreNotifyInput -= OnPreNotifyInput;
         InputManager.Current.PreNotifyInput += OnPreNotifyInput;
+        pressWhileOpen = null;
         HideToolTip(displayToolTip);
         popup.IsOpen = true;
     });
@@ -129,7 +134,6 @@ internal sealed partial class SearchableComboBox : UserControl
     void OnPopupClosed(object? sender, EventArgs e) => ErrorGuard.RunQuiet("一覧を閉じる処理に失敗しました。", () =>
     {
         InputManager.Current.PreNotifyInput -= OnPreNotifyInput;
-        isDisplayPressed = false;
         bool hadFocus = searchBox.IsKeyboardFocusWithin || IsKeyboardFocusWithin;
         items = [];
         list.ItemsSource = null;
@@ -204,7 +208,7 @@ internal sealed partial class SearchableComboBox : UserControl
     void OnDisplayMouseDown(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
-        isDisplayPressed = true;
+        isDisplayPressed = !popup.IsOpen && e.Timestamp != pressWhileOpen;
     }
 
     void OnDisplayMouseUp(object sender, MouseButtonEventArgs e)
@@ -229,10 +233,15 @@ internal sealed partial class SearchableComboBox : UserControl
         Open();
     }
 
-    /// <summary>UI オートメーションなどで標準の一覧が開かれたら、検索できる一覧に切り替える。</summary>
+    /// <summary>
+    /// UI オートメーションなどで標準の一覧が開かれたら、検索できる一覧に切り替える。
+    /// 欄のクリックは <see cref="OnDisplayMouseUp"/> で開くので、マウスを押している間に開かれたときは切り替えない。
+    /// </summary>
     void OnDisplayDropDownOpened(object? sender, EventArgs e)
     {
         display.IsDropDownOpen = false;
+        if (Mouse.LeftButton == MouseButtonState.Pressed)
+            return;
         Dispatcher.BeginInvoke(DispatcherPriority.Input, Open);
     }
 
@@ -327,15 +336,35 @@ internal sealed partial class SearchableComboBox : UserControl
         Committed?.Invoke(item);
     }
 
-    // ---------------- ショートカットキー ----------------
+    // ---------------- 一覧を開いている間の入力 ----------------
+
+    void OnPreNotifyInput(object sender, NotifyInputEventArgs e)
+    {
+        if (e.StagingItem.Input is MouseButtonEventArgs button)
+            OnMouseInput(button);
+        else if (e.StagingItem.Input is KeyEventArgs key)
+            CloseByShortcut(key);
+    }
+
+    /// <summary>
+    /// 一覧の外側を押すと、PreviewMouseDown で一覧が閉じ、続く MouseDown はマウスの下にある要素で発生する。
+    /// 表示の欄で発生すると標準の一覧が開くので、一覧を閉じた押下は欄に渡さない。
+    /// </summary>
+    void OnMouseInput(MouseButtonEventArgs e)
+    {
+        if (e.RoutedEvent == Mouse.PreviewMouseDownEvent && popup.IsOpen)
+            pressWhileOpen = e.Timestamp;
+        else if (e.RoutedEvent == Mouse.MouseDownEvent && !popup.IsOpen && e.Timestamp == pressWhileOpen && display.IsMouseOver)
+            e.Handled = true;
+    }
 
     /// <summary>
     /// 一覧を開いている間に YMM4 のショートカットキーが押されたら、一覧を閉じるだけにする。
     /// YMM4 のウィンドウは PreviewKeyDown でも処理するので、それより前に受け取る。
     /// </summary>
-    void OnPreNotifyInput(object sender, NotifyInputEventArgs e)
+    void CloseByShortcut(KeyEventArgs args)
     {
-        if (e.StagingItem.Input is not KeyEventArgs args || args.RoutedEvent != Keyboard.PreviewKeyDownEvent
+        if (args.RoutedEvent != Keyboard.PreviewKeyDownEvent
             || !IsShortcut(args.Key == Key.System ? args.SystemKey : args.Key, args.KeyboardDevice.Modifiers))
             return;
         args.Handled = true;
