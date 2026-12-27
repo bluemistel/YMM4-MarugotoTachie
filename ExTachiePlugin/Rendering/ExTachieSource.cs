@@ -112,8 +112,10 @@ internal sealed class ExTachieSource : ITachieSource2
         long length = desc.ItemDuration.Frame;
         int fps = desc.FPS;
 
+        // 既定のまばたきの時刻はキャラクターごとに変えるので、基本の立ち絵のパスから決める
+        var characterPath = cp.GetTachie(TachieSlot.Main).Path;
         double eyeOpenRate = BlinkTiming.Create(time, fps, cp, ip, FaceResolver.ResolveEyeFace(faces, ip, usesParts: true))
-            .GetOpenRate(0, 0, BlinkTiming.GetDefaultSeconds(cp.Directory, 0), BlinkTiming.GetDefaultSeconds(cp.Directory, 1));
+            .GetOpenRate(0, 0, BlinkTiming.GetDefaultSeconds(characterPath, 0), BlinkTiming.GetDefaultSeconds(characterPath, 1));
 
         string? Part(PartKind k) => TachiePaths.MapPart(FaceResolver.ResolvePart(k, faces, ip), tachieDirectory, k, cp);
 

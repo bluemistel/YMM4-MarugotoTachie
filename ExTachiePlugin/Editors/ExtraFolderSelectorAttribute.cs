@@ -81,7 +81,7 @@ internal sealed class ExtraFolderSelector : Grid, IPropertyEditorControl
     {
         if (GetInitialDirectory() == null)
         {
-            MessageBox.Show("立ち絵のフォルダが見つかりません。先に「立ち絵」の「フォルダ」を指定してください。", ErrorGuard.Caption);
+            MessageBox.Show("立ち絵のフォルダが見つかりません。先に動く立ち絵のフォルダを指定してください。", ErrorGuard.Caption);
             return;
         }
         // YMM4 のフォルダ欄と同じダイアログを開く

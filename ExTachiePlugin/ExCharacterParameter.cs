@@ -7,6 +7,7 @@ using YukkuriMovieMaker.Commons;
 using YukkuriMovieMaker.Controls;
 using YukkuriMovieMaker.Plugin.Tachie;
 using YukkuriMovieMaker.Project;
+using YukkuriMovieMaker.Settings;
 
 namespace ExTachie;
 
@@ -19,26 +20,38 @@ public sealed class ExCharacterParameter : Animatable, ITachieCharacterParameter
 
     // ---------------- 基本の立ち絵 ----------------
 
-    [Display(GroupName = BaseGroup, Name = "フォルダ", Description = "眉・目・口などのフォルダが入った動く立ち絵のフォルダ", Order = 0)]
+    [Display(GroupName = BaseGroup, Name = "種類", Description = "基本の立ち絵の種類", Order = 0)]
+    [EnumComboBox]
+    public MainTachieKind MainKind { get => mainKind; set => Set(ref mainKind, value, nameof(MainKind), nameof(HasFolderTachie)); }
+    MainTachieKind mainKind;
+
+    [Display(GroupName = BaseGroup, Name = "フォルダ", Description = "眉・目・口などのフォルダが入った動く立ち絵のフォルダ", Order = 1)]
     [DirectorySelector]
+    [ShowWhenEquals(nameof(MainKind), MainTachieKind.Folder)]
     public string? Directory { get => directory; set => Set(ref directory, value); }
     string? directory;
 
-    [Display(GroupName = BaseGroup, Name = "まばたき開始", Description = "最初にまばたきする時間。0のときは「まばたき間隔」と同じ。「まばたき間隔」も0なら、キャラクターごとに5～10秒の間で決まる", Order = 1)]
+    [Display(GroupName = BaseGroup, Name = "PSDファイル", Description = "立ち絵の PSD ファイル", Order = 2)]
+    [FileSelector(FileGroupType.None, FileType = FileType.None, CustomFilterName = "PSD", CustomFilterValue = "*.psd;*.psb")]
+    [ShowWhenEquals(nameof(MainKind), MainTachieKind.Psd)]
+    public string? MainPsdPath { get => mainPsdPath; set => Set(ref mainPsdPath, value); }
+    string? mainPsdPath;
+
+    [Display(GroupName = BaseGroup, Name = "まばたき開始", Description = "最初にまばたきする時間。0のときは「まばたき間隔」と同じ。「まばたき間隔」も0なら、キャラクターごとに5～10秒の間で決まる", Order = 3)]
     [TextBoxSlider("F2", "秒", 0, 10)]
     [Range(0, 100000)]
     [DefaultValue(0.0)]
     public double EyeBlinkStart { get => eyeBlinkStart; set => Set(ref eyeBlinkStart, value); }
     double eyeBlinkStart;
 
-    [Display(GroupName = BaseGroup, Name = "まばたき間隔", Description = "まばたきの間隔。0のときはキャラクターごとに5～10秒の間で決まる。立ち絵アイテム・表情アイテムで変更できる", Order = 2)]
+    [Display(GroupName = BaseGroup, Name = "まばたき間隔", Description = "まばたきの間隔。0のときはキャラクターごとに5～10秒の間で決まる。立ち絵アイテム・表情アイテムで変更できる", Order = 4)]
     [TextBoxSlider("F2", "秒", 0, 10)]
     [Range(0, 100000)]
     [DefaultValue(0.0)]
     public double EyeBlinkInterval { get => eyeBlinkInterval; set => Set(ref eyeBlinkInterval, value); }
     double eyeBlinkInterval;
 
-    [Display(GroupName = BaseGroup, Name = "口パク感度", Order = 3)]
+    [Display(GroupName = BaseGroup, Name = "口パク感度", Order = 5)]
     [TextBoxSlider("F1", "%", 0, 100)]
     [Range(0, 100000)]
     [DefaultValue(100.0)]
@@ -48,22 +61,22 @@ public sealed class ExCharacterParameter : Animatable, ITachieCharacterParameter
     // ---------------- 追加パーツ ----------------
 
     [Display(GroupName = ExtraGroup, Name = "最前面", Description = "立ち絵のフォルダの中で、いちばん手前に重ねるパーツのフォルダ名。空欄なら使わない", Order = 10)]
-    [ExtraFolderSelector]
+    [ExtraFolderSelector, ShowWhenEquals(nameof(HasFolderTachie), true)]
     public string ExtraFrontFolder { get => extraFrontFolder; set => Set(ref extraFrontFolder, value ?? string.Empty); }
     string extraFrontFolder = string.Empty;
 
     [Display(GroupName = ExtraGroup, Name = "髪の下", Description = "髪のすぐ後ろに重ねるパーツのフォルダ名。空欄なら使わない", Order = 11)]
-    [ExtraFolderSelector]
+    [ExtraFolderSelector, ShowWhenEquals(nameof(HasFolderTachie), true)]
     public string ExtraUnderHairFolder { get => extraUnderHairFolder; set => Set(ref extraUnderHairFolder, value ?? string.Empty); }
     string extraUnderHairFolder = string.Empty;
 
     [Display(GroupName = ExtraGroup, Name = "体の上", Description = "体のすぐ手前に重ねるパーツのフォルダ名。空欄なら使わない", Order = 12)]
-    [ExtraFolderSelector]
+    [ExtraFolderSelector, ShowWhenEquals(nameof(HasFolderTachie), true)]
     public string ExtraOnBodyFolder { get => extraOnBodyFolder; set => Set(ref extraOnBodyFolder, value ?? string.Empty); }
     string extraOnBodyFolder = string.Empty;
 
     [Display(GroupName = ExtraGroup, Name = "最背面", Description = "いちばん奥に重ねるパーツのフォルダ名。空欄なら使わない", Order = 13)]
-    [ExtraFolderSelector]
+    [ExtraFolderSelector, ShowWhenEquals(nameof(HasFolderTachie), true)]
     public string ExtraBackFolder { get => extraBackFolder; set => Set(ref extraBackFolder, value ?? string.Empty); }
     string extraBackFolder = string.Empty;
 
@@ -81,7 +94,7 @@ public sealed class ExCharacterParameter : Animatable, ITachieCharacterParameter
             var next = value != null && valid.Count == value.Count ? value : valid;
             // Set が呼ぶイベントの中でも使われるので、先に作る
             SubTachiesKey = string.Join('|', next.Select(x => $"{x.Slot}|{x.Kind}|{x.Directory}|{x.PsdPath}"));
-            Set(ref subTachies, next);
+            Set(ref subTachies, next, nameof(SubTachies), nameof(HasFolderTachie));
         }
     }
     ImmutableList<SubTachie> subTachies = [];
@@ -89,6 +102,10 @@ public sealed class ExCharacterParameter : Animatable, ITachieCharacterParameter
     /// <summary>ほかの立ち絵の内容が同じかを比べるための文字列。描画で毎フレーム使うので、変更したときに作っておく。</summary>
     [JsonIgnore]
     internal string SubTachiesKey { get; private set; } = string.Empty;
+
+    /// <summary>動く立ち絵を登録してあるか。追加パーツのフォルダは動く立ち絵だけの設定なので、なければ欄を隠す。</summary>
+    [JsonIgnore]
+    public bool HasFolderTachie => MainKind == MainTachieKind.Folder || SubTachies.Any(x => x.Kind == SubTachieKind.Folder);
 
     /// <summary>これまでに登録した最後の番号。削除した立ち絵を参照するアイテムが、あとで追加した立ち絵を参照しないようにする。</summary>
     public TachieSlot LastSubTachieSlot { get => lastSubTachieSlot; set => Set(ref lastSubTachieSlot, value); }
@@ -156,7 +173,7 @@ public sealed class ExCharacterParameter : Animatable, ITachieCharacterParameter
     public (SubTachieKind Kind, string? Path) GetTachie(TachieSlot slot)
     {
         if (slot == TachieSlot.Main)
-            return (SubTachieKind.Folder, Directory);
+            return MainKind == MainTachieKind.Psd ? (SubTachieKind.Psd, MainPsdPath) : (SubTachieKind.Folder, Directory);
         return FindSubTachie(slot) switch
         {
             { Kind: SubTachieKind.Folder } x => (x.Kind, x.Directory),
@@ -179,13 +196,14 @@ public sealed class ExCharacterParameter : Animatable, ITachieCharacterParameter
         return kind == SubTachieKind.Psd ? path : null;
     }
 
-    IEnumerable<string?> AllPaths() => SubTachies.SelectMany(x => new[] { x.Directory, x.PsdPath }).Prepend(Directory);
+    IEnumerable<string?> AllPaths() => SubTachies.SelectMany(x => new[] { x.Directory, x.PsdPath }).Prepend(MainPsdPath).Prepend(Directory);
 
     public IEnumerable<string> GetFiles() => AllPaths().OfType<string>().Where(x => !string.IsNullOrWhiteSpace(x));
 
     public void ReplaceFile(string from, string to)
     {
         if (Directory == from) Directory = to;
+        if (MainPsdPath == from) MainPsdPath = to;
         if (SubTachies.Any(x => x.Directory == from || x.PsdPath == from))
             SubTachies = [.. SubTachies.Select(x => x with { Directory = x.Directory == from ? to : x.Directory, PsdPath = x.PsdPath == from ? to : x.PsdPath })];
     }

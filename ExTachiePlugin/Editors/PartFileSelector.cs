@@ -68,7 +68,7 @@ internal sealed class PartFileSelector : StackPanel
         {
             foreach (var name in new[]
             {
-                nameof(ExCharacterParameter.Directory), nameof(ExCharacterParameter.SubTachies),
+                nameof(ExCharacterParameter.MainKind), nameof(ExCharacterParameter.Directory), nameof(ExCharacterParameter.SubTachies),
                 nameof(ExCharacterParameter.ExtraFrontFolder), nameof(ExCharacterParameter.ExtraUnderHairFolder),
                 nameof(ExCharacterParameter.ExtraOnBodyFolder), nameof(ExCharacterParameter.ExtraBackFolder),
             })

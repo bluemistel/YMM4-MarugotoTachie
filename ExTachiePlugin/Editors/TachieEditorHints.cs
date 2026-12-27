@@ -84,5 +84,5 @@ internal static class TachieEditorHints
     }
 
     // 描画と設定欄ではキャラクターの設定が別のインスタンスになることがあるので、内容で対応させる
-    static string GetKey(ExCharacterParameter cp) => $"{cp.Directory}|{cp.SubTachiesKey}";
+    static string GetKey(ExCharacterParameter cp) => $"{cp.MainKind}|{cp.Directory}|{cp.MainPsdPath}|{cp.SubTachiesKey}";
 }

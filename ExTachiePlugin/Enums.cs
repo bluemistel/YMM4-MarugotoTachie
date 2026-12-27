@@ -45,7 +45,14 @@ public enum FaceTachieSlot
     Sub3,
 }
 
-/// <summary>ほかの立ち絵の種類。</summary>
+/// <summary>基本の立ち絵の種類。以前の版で保存した設定には値がないので、既定値の Folder になる。</summary>
+public enum MainTachieKind
+{
+    [Display(Name = "動く立ち絵（フォルダ）")] Folder,
+    [Display(Name = "PSD")] Psd,
+}
+
+/// <summary>立ち絵の種類。</summary>
 public enum SubTachieKind
 {
     /// <summary>以前の形式の「使わない」と、登録されていない立ち絵。</summary>
