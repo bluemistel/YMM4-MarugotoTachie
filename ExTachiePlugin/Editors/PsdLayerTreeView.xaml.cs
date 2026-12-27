@@ -213,19 +213,7 @@ internal sealed partial class PsdLayerTreeView : UserControl, IItemEditorView<Ps
     }
 
     /// <summary>このアイテムの変更を重ねる前の見せ方（土台）。IsKnown が false なら推測したもので、実際の表示と違うことがある。</summary>
-    (PsdAppearance Appearance, bool IsKnown) GetBase()
-    {
-        var path = document!.FilePath;
-        // プリセットを選んでいない表情アイテムは、立ち絵アイテムと、重なっているほかの表情アイテムの表示に重なる
-        if (Owner is ExFaceParameter face && string.IsNullOrWhiteSpace(face.PsdPreset))
-        {
-            if (TachieEditorHints.FindBase(face, path) is { } known)
-                return (known with { Flip = PsdFlip.None }, true);
-            var hint = TachieEditorHints.Find(CharacterParameter!);
-            return (new PsdAppearance(PsdPresets.Find(path, hint?.PsdPreset ?? string.Empty), hint?.PsdLayers ?? [], PsdFlip.None), false);
-        }
-        return (new PsdAppearance(PsdPresets.Find(path, Owner!.PsdPreset), [], PsdFlip.None), true);
-    }
+    (PsdAppearance Appearance, bool IsKnown) GetBase() => TachieEditorHints.GetPsdBase(CharacterParameter!, Owner!, document!.FilePath);
 
     void Edit(IEnumerable<(PsdNode Node, bool IsVisible)> changes)
         // 土台と同じ状態に戻したものは記録しない。まだ描画していない表情アイテムは土台が分からないので、選んだものをすべて記録する

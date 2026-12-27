@@ -1,13 +1,15 @@
 using System.ComponentModel;
+using System.IO;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using ExTachie.Rendering.Psd;
+using Newtonsoft.Json;
 using YukkuriMovieMaker.Commons;
 
 namespace ExTachie.Editors;
 
-/// <summary>PSD の立ち絵のプリセット（-ymm.json）を選ぶ。</summary>
+/// <summary>PSD の立ち絵のプリセット（-ymm.json）を選ぶ・保存する。</summary>
 [AttributeUsage(AttributeTargets.Property)]
 internal sealed class PsdPresetSelectorAttribute : PropertyEditorAttribute, IPropertyEditorForTachieParameterAttribute
 {
@@ -40,6 +42,7 @@ internal sealed class PsdPresetSelector : Grid, IPropertyEditorControl
 {
     const string NoneItem = "（なし）";
     readonly SearchableComboBox comboBox = new() { NoMatchMessage = "一致するプリセットがありません" };
+    readonly Button saveButton = new() { Content = "保存", Padding = new Thickness(8, 0, 8, 0) };
 
     public ExCharacterParameter? CharacterParameter { get; set; }
 
@@ -63,9 +66,14 @@ internal sealed class PsdPresetSelector : Grid, IPropertyEditorControl
 
     public PsdPresetSelector()
     {
+        ColumnDefinitions.Add(new ColumnDefinition());
+        ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        SetColumn(saveButton, 1);
         Children.Add(comboBox);
+        Children.Add(saveButton);
         comboBox.ItemsLoader = LoadNames;
         comboBox.Committed += Apply;
+        saveButton.Click += (_, _) => Save();
     }
 
     string? PsdPath => CharacterParameter?.GetPsdPath(TachieEditorHints.GetSlot(CharacterParameter, Owner));
@@ -96,4 +104,63 @@ internal sealed class PsdPresetSelector : Grid, IPropertyEditorControl
             return;
         EditorGuard.Edit(() => BeginEdit?.Invoke(this, EventArgs.Empty), () => Owner.PsdPreset = value, () => EndEdit?.Invoke(this, EventArgs.Empty));
     });
+
+    void Save() => ErrorGuard.Run("プリセットを保存できませんでした。", () =>
+    {
+        var path = PsdPath;
+        if (Owner == null || CharacterParameter == null || !File.Exists(path))
+        {
+            MessageBox.Show("PSD ファイルが見つかりません。キャラクターの設定で PSD ファイルを指定してください。", ErrorGuard.Caption);
+            return;
+        }
+        var name = NameInputDialog.Show(Window.GetWindow(this), "プリセット名", Owner.PsdPreset)?.Trim();
+        if (name == null)
+            return;
+        if (name.Length == 0 || name == NoneItem)
+        {
+            MessageBox.Show("プリセット名を入力してください。", ErrorGuard.Caption);
+            return;
+        }
+        if (PsdPresets.Load(path).ContainsKey(name)
+            && MessageBox.Show($"「{name}」を上書きしますか？\nこのプリセットを使っているほかのアイテムの表示も変わります。", ErrorGuard.Caption, MessageBoxButton.OKCancel) != MessageBoxResult.OK)
+            return;
+        try
+        {
+            SaveCurrent(path, name);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
+        {
+            ErrorGuard.Log($"PSD のプリセットを保存できませんでした: {path}", ex);
+            MessageBox.Show(ex switch
+            {
+                JsonException => $"{Path.GetFileName(PsdPresets.GetSettingsPath(path))} の内容が正しくないので、保存できませんでした。",
+                NotSupportedException => "この形式の PSD には、プリセットを保存できません。",
+                _ => $"{Path.GetFileName(PsdPresets.GetSettingsPath(path))} に保存できませんでした。\n{ex.Message}",
+            }, ErrorGuard.Caption);
+            return;
+        }
+        if (Owner is ExFaceParameter)
+        {
+            // 表情アイテムでプリセットを選ぶと、下に重なるアイテムの変更が表示されなくなるので、アイテムは変えない
+            MessageBox.Show($"「{name}」を保存しました。", ErrorGuard.Caption);
+            return;
+        }
+        // 保存したプリセットには「PSDのレイヤー」の変更も入っているので、選び直しても表示は変わらない
+        if (Owner.PsdPreset != name || Owner.PsdLayers.Count > 0)
+        {
+            EditorGuard.Edit(() => BeginEdit?.Invoke(this, EventArgs.Empty), () =>
+            {
+                Owner.PsdPreset = name;
+                Owner.PsdLayers = [];
+            }, () => EndEdit?.Invoke(this, EventArgs.Empty));
+        }
+    });
+
+    /// <summary>いま表示しているレイヤーを保存する。まばたき・口パクと反転は描画のときに加わるので、含めない。</summary>
+    void SaveCurrent(string path, string name)
+    {
+        var document = PsdDocument.Load(path);
+        var appearance = TachieEditorHints.GetPsdBase(CharacterParameter!, Owner!, path).Appearance;
+        PsdPresets.Save(document, name, PsdLayerState.Resolve(document, appearance with { Overrides = [.. appearance.Overrides, .. Owner!.PsdLayers] }));
+    }
 }

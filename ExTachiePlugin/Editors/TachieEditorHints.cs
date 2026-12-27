@@ -62,6 +62,23 @@ internal static class TachieEditorHints
         => faceBases.TryGetValue(face, out var x) ? FaceResolver.ResolvePsdAppearance(psdPath, x.Faces, x.Item, x.Index + 1) : null;
 
     /// <summary>
+    /// PSD のアイテムで、「PSDのレイヤー」の変更を重ねる前の見せ方（土台）。反転は含まない。
+    /// IsKnown が false なら推測したもので、実際の表示と違うことがある。
+    /// </summary>
+    public static (PsdAppearance Appearance, bool IsKnown) GetPsdBase(ExCharacterParameter cp, ExPartsParameterBase owner, string psdPath)
+    {
+        // プリセットを選んでいない表情アイテムは、立ち絵アイテムと、重なっているほかの表情アイテムの表示に重なる
+        if (owner is ExFaceParameter face && string.IsNullOrWhiteSpace(face.PsdPreset))
+        {
+            if (FindBase(face, psdPath) is { } known)
+                return (known with { Flip = PsdFlip.None }, true);
+            var hint = Find(cp);
+            return (new PsdAppearance(PsdPresets.Find(psdPath, hint?.PsdPreset ?? string.Empty), hint?.PsdLayers ?? [], PsdFlip.None), false);
+        }
+        return (new PsdAppearance(PsdPresets.Find(psdPath, owner.PsdPreset), [], PsdFlip.None), true);
+    }
+
+    /// <summary>
     /// 描画に使う部位のファイル。表情アイテムに設定がない部位は、最後に描画したときに重なっていたアイテムから求める。
     /// まだ描画していなければ item の設定を使う。
     /// </summary>

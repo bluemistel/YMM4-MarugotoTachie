@@ -21,7 +21,7 @@ public abstract partial class ExPartsParameterBase : Animatable, IFileItem, IRes
     [JsonIgnore]
     public object? PresetDummy => null;
 
-    [Display(GroupName = FaceGroup, Name = "PSDのプリセット", Description = "立ち絵が PSD のときに使う、PSD のファイル設定（-ymm.json）に保存した表情", Order = 101)]
+    [Display(GroupName = FaceGroup, Name = "PSDのプリセット", Description = "立ち絵が PSD のときに使う、PSD のファイル設定（-ymm.json）に保存した表情を選ぶ・保存する", Order = 101)]
     [PsdPresetSelector]
     [ShowForTachie(TachieFormat.Psd)]
     public string PsdPreset { get => psdPreset; set => Set(ref psdPreset, value ?? string.Empty); }
