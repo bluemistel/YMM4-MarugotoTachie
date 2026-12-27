@@ -119,6 +119,11 @@ internal sealed record PsdSettings
     /// </summary>
     public ImmutableDictionary<string, string> PresetAliases { get; init; } = ImmutableDictionary<string, string>.Empty;
 
+    /// <summary>
+    /// 削除したプリセットの名前 → 表示していたレイヤーの ID。削除する前に選んだアイテムの表示を変えないために使う。
+    /// </summary>
+    public ImmutableDictionary<string, ImmutableList<string>> DeletedPresets { get; init; } = ImmutableDictionary<string, ImmutableList<string>>.Empty;
+
     /// <summary>新しいバージョンのプラグインで保存した項目を、書き戻すときに消さないために残す。</summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? ExtensionData { get; init; }
@@ -181,6 +186,7 @@ internal sealed record PsdSettings
                 Hidden = RemoveEmpty(x.Hidden),
             }).DistinctBy(x => x.Id)],
             PresetAliases = (settings.PresetAliases ?? ImmutableDictionary<string, string>.Empty).RemoveRange(settings.PresetAliases?.Where(x => string.IsNullOrEmpty(x.Value)).Select(x => x.Key) ?? []),
+            DeletedPresets = (settings.DeletedPresets ?? ImmutableDictionary<string, ImmutableList<string>>.Empty).RemoveRange(settings.DeletedPresets?.Where(x => x.Value == null).Select(x => x.Key) ?? []),
             Animations = [.. (settings.Animations ?? []).OfType<PsdAnimationSet>().Select(x => x with
             {
                 Opens = RemoveEmpty(x.Opens),

@@ -12,20 +12,22 @@ namespace ExTachie.Editors;
 /// <summary>プリセットの欄に出す内容。アイテムのいまの設定から決める。</summary>
 /// <param name="Text">欄に出す文字。</param>
 /// <param name="Item">一覧の中で選択状態にする項目。</param>
-internal readonly record struct PresetState(string? Text, string? Item, bool CanSave, bool CanRename)
+internal readonly record struct PresetState(string? Text, string? Item, bool CanSave, bool IsRegistered)
 {
     /// <summary>登録済みのどのプリセットとも違う。</summary>
     public static PresetState Custom => new("カスタム", null, true, false);
 
-    public static PresetState Registered(string name, bool canSave = false) => new(name, name, canSave, true);
+    public static PresetState Registered(string name) => new(name, name, false, true);
 }
 
-/// <summary>プリセットを選ぶ欄と、名前の変更・保存のボタン。動く立ち絵と PSD で共通の部分。</summary>
+/// <summary>プリセットを選ぶ欄と、名前の変更・保存・削除のボタン。動く立ち絵と PSD で共通の部分。</summary>
 internal abstract class PresetSelectorBase : Grid, IPropertyEditorControl
 {
     protected readonly SearchableComboBox comboBox = new() { Margin = new Thickness(0, 0, 4, 0), EmptyMessage = "プリセットがありません", NoMatchMessage = "一致するプリセットがありません" };
     protected readonly Button renameButton;
     protected readonly Button saveButton;
+    /// <summary>登録済みのプリセットの名前を表示しているときに、保存のボタンと入れ替わる。</summary>
+    protected readonly Button deleteButton;
 
     ExCharacterParameter? characterParameter;
     ExPartsParameterBase? owner;
@@ -64,14 +66,18 @@ internal abstract class PresetSelectorBase : Grid, IPropertyEditorControl
     {
         renameButton = AddButton(IconKeys.Pencil, "名前の変更", Rename);
         saveButton = AddButton(IconKeys.ContentSave, "保存", Save);
+        deleteButton = AddButton(IconKeys.Delete, "削除", Delete);
+        deleteButton.Visibility = Visibility.Collapsed;
         ColumnDefinitions.Add(new ColumnDefinition());
         ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         SetColumn(renameButton, 1);
         SetColumn(saveButton, 2);
+        SetColumn(deleteButton, 2);
         Children.Add(comboBox);
         Children.Add(renameButton);
         Children.Add(saveButton);
+        Children.Add(deleteButton);
         comboBox.ItemsLoader = LoadNames;
         comboBox.ThumbnailLoader = LoadThumbnailAsync;
         comboBox.Committed += OnCommitted;
@@ -125,6 +131,8 @@ internal abstract class PresetSelectorBase : Grid, IPropertyEditorControl
 
     protected abstract void RenameTo(string name, string newName);
 
+    protected abstract void DeletePreset(string name);
+
     /// <summary>ファイルを読み書きできなかったときの説明。想定していない例外なら null。</summary>
     protected abstract string? DescribeError(Exception exception);
 
@@ -175,7 +183,9 @@ internal abstract class PresetSelectorBase : Grid, IPropertyEditorControl
         ErrorGuard.RunQuiet("プリセットの欄を更新できませんでした。", () => state = GetState());
         comboBox.Show(state.Text, state.Item);
         saveButton.IsEnabled = state.CanSave;
-        renameButton.IsEnabled = state.CanRename;
+        renameButton.IsEnabled = deleteButton.IsEnabled = state.IsRegistered;
+        saveButton.Visibility = state.IsRegistered ? Visibility.Collapsed : Visibility.Visible;
+        deleteButton.Visibility = state.IsRegistered ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>同じ内容のプリセットのうち、表示するものを選ぶ。</summary>
@@ -233,6 +243,19 @@ internal abstract class PresetSelectorBase : Grid, IPropertyEditorControl
         if (!Confirm(GetNameWarning(newName, name)) || !TryWrite("プリセットの名前を変更できませんでした。", () => RenameTo(name, newName)))
             return;
         LastName = newName;
+        Refresh();
+    });
+
+    protected void Delete() => ErrorGuard.Run($"プリセットを削除できませんでした。{Hint}", () =>
+    {
+        if (!CanEdit() || comboBox.SelectedItem is not { } name)
+            return;
+        // 保存のボタンと同じ場所にあるので、続けて押しても削除されないように「いいえ」を既定にする
+        if (MessageBox.Show($"「{name}」を削除しますか？", ErrorGuard.Caption, MessageBoxButton.YesNo, MessageBoxImage.None, MessageBoxResult.No) != MessageBoxResult.Yes
+            || !TryWrite("プリセットを削除できませんでした。", () => DeletePreset(name)))
+            return;
+        LastName = null;
+        comboBox.StopWheelSelection();
         Refresh();
     });
 

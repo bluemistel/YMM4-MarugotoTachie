@@ -7,7 +7,7 @@ using YukkuriMovieMaker.Commons;
 
 namespace ExTachie.Editors;
 
-/// <summary>立ち絵のフォルダの preset.ini から表情を呼び出す・保存する・名前を変える。</summary>
+/// <summary>立ち絵のフォルダの preset.ini から表情を呼び出す・保存する・名前を変える・削除する。</summary>
 [AttributeUsage(AttributeTargets.Property)]
 internal sealed class PresetSelectorAttribute : PropertyEditorAttribute, IPropertyEditorForTachieParameterAttribute
 {
@@ -71,24 +71,22 @@ internal sealed class PresetSelector : PresetSelectorBase
             .Select(kind => (Kind: kind, Key: TachiePaths.GetIniKey(kind, CharacterParameter), Path: GetCurrentPath(kind, dir)))
             .Where(x => x.Key != null)
             .ToList();
-        var loaded = LoadPresets();
-        var matches = Sort(loaded.Where(x => parts.All(part => IsSame(part.Kind, part.Path, x.Value.GetValueOrDefault(part.Key!), dir))).Select(x => x.Key)).ToList();
-        // 追加パーツは、プリセットに書かれていなければ選んでも変わらないので、同じものとして名前を出す。書き足して保存することはできるようにする
-        var complete = matches.Where(x => !HasUnsavedPart(loaded[x])).ToList();
-        return ChooseName(matches, complete.FirstOrDefault()) is { } name ? PresetState.Registered(name, !complete.Contains(name)) : PresetState.Custom;
-
-        bool HasUnsavedPart(IReadOnlyDictionary<string, string> values) => parts.Any(x => x.Path != null && !values.ContainsKey(x.Key!));
+        var matches = Sort(LoadPresets().Where(x => parts.All(part => IsSame(part.Kind, part.Path, x.Value.GetValueOrDefault(part.Key!), dir))).Select(x => x.Key)).ToList();
+        return ChooseName(matches) is { } name ? PresetState.Registered(name) : PresetState.Custom;
     }
 
     /// <summary>設定してある部位のファイル。ほかの立ち絵のファイルなら、描画と同じくこの立ち絵のものに読み替える。</summary>
     string? GetCurrentPath(PartKind kind, string dir)
         => Owner!.GetPart(kind) is { } path && !string.IsNullOrWhiteSpace(path) ? TachiePaths.MapPart(path, dir, kind, CharacterParameter!) ?? path : null;
 
-    /// <summary>プリセットを選んでも、部位のファイルが変わらないか。</summary>
+    /// <summary>
+    /// 部位のファイルがプリセットと同じか。追加パーツは、プリセットに書かれていなければ選んでも変わらないが、
+    /// アイテムに設定してあれば違うものとして扱い、保存できるようにする。
+    /// </summary>
     bool IsSame(PartKind kind, string? path, string? value, string dir)
     {
         if (value == null)
-            return path == null || TachiePaths.ExtraParts.Contains(kind);
+            return path == null;
         // ファイルの有無を調べる前に、名前で絞り込む
         return path != null
             && string.Equals(Path.GetFileName(path), Path.GetFileName(value), StringComparison.OrdinalIgnoreCase)
@@ -116,6 +114,8 @@ internal sealed class PresetSelector : PresetSelectorBase
     protected override void SaveAs(string name) => PresetIni.Save(TachieDirectory!, name, Owner!, CharacterParameter!);
 
     protected override void RenameTo(string name, string newName) => PresetIni.Rename(TachieDirectory!, name, newName);
+
+    protected override void DeletePreset(string name) => PresetIni.Delete(TachieDirectory!, name);
 
     protected override string? DescribeError(Exception exception) => exception switch
     {

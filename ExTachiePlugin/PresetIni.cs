@@ -88,13 +88,10 @@ internal static class PresetIni
     public static void Rename(string tachieDirectory, string name, string newName)
     {
         var path = GetPath(tachieDirectory);
-        var encoding = new UTF8Encoding(HasUtf8Bom(path), true);
-        var text = encoding.GetString(File.ReadAllBytes(path)).TrimStart('\ufeff');
-        // 区切りも残すので、偶数番目が行、奇数番目が改行になる
-        var lines = Regex.Split(text, "(\r\n|\r|\n)");
+        var (lines, encoding) = ReadWithNewLines(path);
         string section = $"[{name}]";
         bool isFound = false;
-        for (int i = 0; i < lines.Length; i += 2)
+        for (int i = 0; i < lines.Count; i += 2)
         {
             if (lines[i].Trim() != section)
                 continue;
@@ -104,6 +101,46 @@ internal static class PresetIni
         if (!isFound)
             throw new IOException($"「{name}」が見つかりません。");
         AtomicFile.Write(path, x => File.WriteAllText(x, string.Concat(lines), encoding));
+    }
+
+    /// <summary>
+    /// プリセットを削除する。同じ名前が複数あれば、すべて削除する。
+    /// ほかの行・改行・BOM は変えない。次のプリセットの説明かもしれないので、値よりあとにあるコメントも残す。
+    /// </summary>
+    public static void Delete(string tachieDirectory, string name)
+    {
+        var path = GetPath(tachieDirectory);
+        var (lines, encoding) = ReadWithNewLines(path);
+        bool isFound = false;
+        for (int i = 0; i < lines.Count;)
+        {
+            if (lines[i].Trim() != $"[{name}]")
+            {
+                i += 2;
+                continue;
+            }
+            int end = i + 2;
+            for (int j = end; j < lines.Count && !(lines[j].Trim() is var line && line.StartsWith('[') && line.EndsWith(']')); j += 2)
+            {
+                if (!string.IsNullOrWhiteSpace(lines[j]) && lines[j].TrimStart()[0] is not (';' or '#'))
+                    end = j + 2;
+            }
+            while (end < lines.Count && string.IsNullOrWhiteSpace(lines[end]))
+                end += 2;
+            lines.RemoveRange(i, Math.Min(end, lines.Count) - i);
+            isFound = true;
+        }
+        if (!isFound)
+            throw new IOException($"「{name}」が見つかりません。");
+        AtomicFile.Write(path, x => File.WriteAllText(x, string.Concat(lines), encoding));
+    }
+
+    /// <summary>行と改行に分けて読む。偶数番目が行、奇数番目が改行になる。UTF-8 でなければ例外になる。</summary>
+    static (List<string> Lines, Encoding Encoding) ReadWithNewLines(string path)
+    {
+        var encoding = new UTF8Encoding(HasUtf8Bom(path), true);
+        var text = encoding.GetString(File.ReadAllBytes(path)).TrimStart('\ufeff');
+        return ([.. Regex.Split(text, "(\r\n|\r|\n)")], encoding);
     }
 
     static bool HasUtf8Bom(string path)

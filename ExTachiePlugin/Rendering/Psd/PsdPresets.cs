@@ -16,9 +16,15 @@ internal static class PsdPresets
     public static string GetSettingsPath(string psdPath)
         => Path.Combine(Path.GetDirectoryName(psdPath) ?? string.Empty, Path.GetFileNameWithoutExtension(psdPath) + "-ymm.json");
 
-    /// <summary>プリセットで表示するレイヤーの ID。プリセットがなければ null。</summary>
+    /// <summary>プリセットで表示するレイヤーの ID。削除したプリセットなら、削除する前のもの。どちらもなければ null。</summary>
     public static ImmutableList<string>? Find(string psdPath, string name)
-        => ResolveName(psdPath, name) is { } current && Load(psdPath).TryGetValue(current, out var layers) ? layers : null;
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return null;
+        return ResolveName(psdPath, name) is { } current
+            ? Load(psdPath).GetValueOrDefault(current)
+            : PsdSettings.GetShared(psdPath).DeletedPresets.GetValueOrDefault(name);
+    }
 
     /// <summary>アイテムに記録された名前のプリセットの、いまの名前。その名前のプリセットがなければ、変更前の名前とみなして探す。どちらもなければ null。</summary>
     public static string? ResolveName(string psdPath, string name)
@@ -118,24 +124,70 @@ internal static class PsdPresets
     {
         var path = GetSettingsPath(psdPath);
         var root = Read(path);
-        var items = root["Presets"] is JArray presets ? presets.OfType<JObject>().ToList() : [];
-        var targets = items.Where(x => x["Name"]?.ToString() == name).ToList();
+        var targets = GetItems(root, name);
         if (targets.Count == 0)
             throw new IOException($"「{name}」が見つかりません。");
-        if (items.Any(x => x["Name"]?.ToString() == newName))
+        if (GetItems(root, newName).Count > 0)
             throw new IOException($"「{newName}」はすでにあります。");
-        // 名前だけが変わって記録が残らないことがないように、書き込めるのを確かめて、先に記録する。
-        // 記録だけが残っても、変更前の名前のプリセットがある間は使わない
-        using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read))
+        CheckWritable(path);
+        PsdSettings.Update(psdPath, x => x with
         {
-        }
-        PsdSettings.Update(psdPath, x => x with { PresetAliases = AddAlias(x.PresetAliases, name, newName) });
+            PresetAliases = AddAlias(x.PresetAliases, name, newName),
+            // 以前に同じ名前で削除したものが、あとで使われないようにする
+            DeletedPresets = x.DeletedPresets.Remove(name).Remove(newName),
+        });
 
         // 同じ名前が複数あるときに一部だけを変えると、残ったものが使われて表示が変わる
         foreach (var target in targets)
             target["Name"] = newName;
         Write(path, root);
         UpdateStandardSettings(psdPath, current => [.. current.Select(x => x.Name == name ? new PsdPreset(newName, x.Layers, x.LayerPaths) : x)]);
+    }
+
+    /// <summary>
+    /// プリセットを削除する。同じ名前が複数あれば、すべて削除する。
+    /// 表示していたレイヤーを記録し、そのプリセットを選んだアイテムの表示が変わらないようにする。読み書きできないときは例外になり、プリセットは残る。
+    /// </summary>
+    public static void Delete(string psdPath, string name)
+    {
+        var path = GetSettingsPath(psdPath);
+        var root = Read(path);
+        var targets = GetItems(root, name);
+        if (targets.Count == 0)
+            throw new IOException($"「{name}」が見つかりません。");
+        CheckWritable(path);
+        // 読み込みと同じく、同じ名前なら最後のものを使う
+        if (targets.LastOrDefault(x => x["Layers"] is JArray)?["Layers"] is { } layers)
+        {
+            ImmutableList<string> ids = [.. layers.Select(id => id.ToString())];
+            PsdSettings.Update(psdPath, x =>
+            {
+                // 変更前の名前にも記録する。あとで同じ名前を別のプリセットに使っても、変更前の名前を選んだアイテムの表示は変わらない
+                string[] names = [name, .. x.PresetAliases.Where(alias => alias.Value == name).Select(alias => alias.Key)];
+                return x with
+                {
+                    DeletedPresets = x.DeletedPresets.SetItems(names.Select(key => KeyValuePair.Create(key, ids))),
+                    PresetAliases = x.PresetAliases.RemoveRange(names),
+                };
+            });
+        }
+
+        foreach (var target in targets)
+            target.Remove();
+        Write(path, root);
+        UpdateStandardSettings(psdPath, current => current.RemoveAll(x => x.Name == name));
+    }
+
+    static List<JObject> GetItems(JObject root, string name)
+        => root["Presets"] is JArray presets ? [.. presets.OfType<JObject>().Where(x => x["Name"]?.ToString() == name)] : [];
+
+    /// <summary>
+    /// 書き込めなければ例外になる。「名前-extachie.json」への記録は、プリセットだけが変わることがないように先に書く。
+    /// 記録だけが残っても、元の名前のプリセットがある間は使わない。
+    /// </summary>
+    static void CheckWritable(string path)
+    {
+        using var stream = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read);
     }
 
     /// <summary>続けて変えても1回でたどれるように、以前の記録も新しい名前に書き換える。</summary>

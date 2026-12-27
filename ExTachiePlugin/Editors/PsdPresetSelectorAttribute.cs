@@ -8,7 +8,7 @@ using YukkuriMovieMaker.Commons;
 
 namespace ExTachie.Editors;
 
-/// <summary>PSD の立ち絵のプリセット（-ymm.json）を選ぶ・保存する・名前を変える。</summary>
+/// <summary>PSD の立ち絵のプリセット（-ymm.json）を選ぶ・保存する・名前を変える・削除する。</summary>
 [AttributeUsage(AttributeTargets.Property)]
 internal sealed class PsdPresetSelectorAttribute : PropertyEditorAttribute, IPropertyEditorForTachieParameterAttribute
 {
@@ -139,6 +139,8 @@ internal sealed class PsdPresetSelector : PresetSelectorBase
     }
 
     protected override void RenameTo(string name, string newName) => PsdPresets.Rename(PsdPath!, name, newName);
+
+    protected override void DeletePreset(string name) => PsdPresets.Delete(PsdPath!, name);
 
     protected override string? DescribeError(Exception exception) => exception switch
     {
