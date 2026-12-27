@@ -7,11 +7,29 @@ using Vortice.Direct2D1;
 using Vortice.DXGI;
 using Vortice.Mathematics;
 using YukkuriMovieMaker.Commons;
+using FileSettings = YukkuriMovieMaker.Settings.FileSettings;
+using FileType = YukkuriMovieMaker.Settings.FileType;
 
 namespace ExTachie.Rendering.Psd;
 
 /// <summary>プレビューに描く、動く立ち絵の部位。</summary>
-internal readonly record struct FolderPart(PartKind Kind, string? Path, Vector2 Offset);
+internal readonly record struct FolderPart(PartKind Kind, string? Path, Vector2 Offset)
+{
+    /// <param name="item">部位の位置のずれを設定している立ち絵アイテム。</param>
+    public static FolderPart Create(PartKind kind, string? path, ExItemParameter? item)
+    {
+        // 動画のパーツは、プレビューには描かない
+        if (path != null && !FileSettings.Default.FileExtensions.GetFileType(path).HasFlag(FileType.画像))
+            path = null;
+        var offset = Vector2.Zero;
+        if (item is { IsOffsetEnabled: true })
+        {
+            var (x, y) = item.GetOffset(kind);
+            offset = new Vector2((float)x.GetValue(0, 1, 30), (float)y.GetValue(0, 1, 30));
+        }
+        return new FolderPart(kind, path, offset);
+    }
+}
 
 /// <summary>
 /// 設定欄に出すサムネイルとプレビューを作る。

@@ -403,16 +403,7 @@ internal sealed partial class FolderPartsView : UserControl, IItemEditorView<Fol
         {
             var path = kind == tile.Kind ? tile.FilePath
                 : TachiePaths.MapPart(TachieEditorHints.ResolvePart(kind, Owner!, item), directory, kind, CharacterParameter!);
-            // 動画のパーツは、プレビューには描かない
-            if (path != null && !FileSettings.Default.FileExtensions.GetFileType(path).HasFlag(FileType.画像))
-                path = null;
-            var offset = Vector2.Zero;
-            if (item is { IsOffsetEnabled: true })
-            {
-                var (x, y) = item.GetOffset(kind);
-                offset = new Vector2((float)x.GetValue(0, 1, 30), (float)y.GetValue(0, 1, 30));
-            }
-            result.Add(new FolderPart(kind, path, offset));
+            result.Add(FolderPart.Create(kind, path, item));
         }
         return result;
     }

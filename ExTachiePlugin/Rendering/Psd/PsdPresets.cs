@@ -18,7 +18,18 @@ internal static class PsdPresets
 
     /// <summary>プリセットで表示するレイヤーの ID。プリセットがなければ null。</summary>
     public static ImmutableList<string>? Find(string psdPath, string name)
-        => !string.IsNullOrWhiteSpace(name) && Load(psdPath).TryGetValue(name, out var layers) ? layers : null;
+        => ResolveName(psdPath, name) is { } current && Load(psdPath).TryGetValue(current, out var layers) ? layers : null;
+
+    /// <summary>アイテムに記録された名前のプリセットの、いまの名前。その名前のプリセットがなければ、変更前の名前とみなして探す。どちらもなければ null。</summary>
+    public static string? ResolveName(string psdPath, string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return null;
+        var presets = Load(psdPath);
+        if (presets.ContainsKey(name))
+            return name;
+        return PsdSettings.GetShared(psdPath).PresetAliases.TryGetValue(name, out var current) && presets.ContainsKey(current) ? current : null;
+    }
 
     /// <summary>プリセット名 → 表示するレイヤーの ID。</summary>
     public static IReadOnlyDictionary<string, ImmutableList<string>> Load(string? psdPath)
@@ -71,9 +82,8 @@ internal static class PsdPresets
         var preset = new PsdPreset(name, [.. nodes.Select(x => x.Id)], [.. nodes.Select(x => x.Path)]);
 
         var path = GetSettingsPath(document.FilePath);
-        bool exists = File.Exists(path);
         // YMM4 や別のウィンドウでの変更を消さないように、書き込む直前に読み直す
-        var root = exists ? Read(path) : CreateEmpty();
+        var root = File.Exists(path) ? Read(path) : CreateEmpty();
         if (root["Presets"] is not JArray presets)
         {
             if (root["Presets"] is { Type: not JTokenType.Null })
@@ -92,22 +102,64 @@ internal static class PsdPresets
         else
             presets.Add(item);
 
+        Write(path, root);
+        UpdateStandardSettings(document.FilePath, current =>
+        {
+            int index = current.FindLastIndex(x => x.Name == preset.Name);
+            return index < 0 ? current.Add(preset) : current.SetItem(index, preset);
+        });
+    }
+
+    /// <summary>
+    /// プリセットの名前だけを変える。変更前の名前も記録し、その名前を選んだアイテムの表示が変わらないようにする。
+    /// 読み書きできないときは例外になり、名前は変わらない。
+    /// </summary>
+    public static void Rename(string psdPath, string name, string newName)
+    {
+        var path = GetSettingsPath(psdPath);
+        var root = Read(path);
+        var items = root["Presets"] is JArray presets ? presets.OfType<JObject>().ToList() : [];
+        var targets = items.Where(x => x["Name"]?.ToString() == name).ToList();
+        if (targets.Count == 0)
+            throw new IOException($"「{name}」が見つかりません。");
+        if (items.Any(x => x["Name"]?.ToString() == newName))
+            throw new IOException($"「{newName}」はすでにあります。");
+        // 名前だけが変わって記録が残らないことがないように、書き込めるのを確かめて、先に記録する。
+        // 記録だけが残っても、変更前の名前のプリセットがある間は使わない
+        using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read))
+        {
+        }
+        PsdSettings.Update(psdPath, x => x with { PresetAliases = AddAlias(x.PresetAliases, name, newName) });
+
+        // 同じ名前が複数あるときに一部だけを変えると、残ったものが使われて表示が変わる
+        foreach (var target in targets)
+            target["Name"] = newName;
+        Write(path, root);
+        UpdateStandardSettings(psdPath, current => [.. current.Select(x => x.Name == name ? new PsdPreset(newName, x.Layers, x.LayerPaths) : x)]);
+    }
+
+    /// <summary>続けて変えても1回でたどれるように、以前の記録も新しい名前に書き換える。</summary>
+    static ImmutableDictionary<string, string> AddAlias(ImmutableDictionary<string, string> aliases, string name, string newName)
+        => aliases.SetItems(aliases.Where(x => x.Value == name).Select(x => KeyValuePair.Create(x.Key, newName)))
+            .SetItem(name, newName)
+            .Remove(newName);
+
+    static void Write(string path, JObject root)
+    {
         // 標準の PSD 立ち絵が作るファイルには BOM がある。元のファイルになければ付けない
-        var encoding = new UTF8Encoding(!exists || HasUtf8Bom(path));
+        var encoding = new UTF8Encoding(!File.Exists(path) || HasUtf8Bom(path));
         AtomicFile.Write(path, x => File.WriteAllText(x, root.ToString(Formatting.Indented), encoding));
         cache.TryRemove(path, out _);
-        UpdateStandardSettings(document.FilePath, preset);
     }
 
     /// <summary>
     /// YMM4 は読み込んだファイル設定を終了するまでキャッシュし、編集するとその内容で上書きする。
-    /// 保存したプリセットが消えないように、キャッシュにも加える。
+    /// 変更が消えないように、キャッシュにも加える。
     /// </summary>
-    static void UpdateStandardSettings(string psdPath, PsdPreset preset)
+    static void UpdateStandardSettings(string psdPath, Func<ImmutableList<PsdPreset>, ImmutableList<PsdPreset>> update)
     {
         var settings = PsdFileSettings.LoadFromPsdFilePath(psdPath);
-        int index = settings.Presets.FindLastIndex(x => x.Name == preset.Name);
-        settings.Presets = index < 0 ? settings.Presets.Add(preset) : settings.Presets.SetItem(index, preset);
+        settings.Presets = update(settings.Presets);
     }
 
     /// <summary>標準の PSD 立ち絵が作るファイルと同じ項目を持つ、空の設定。</summary>

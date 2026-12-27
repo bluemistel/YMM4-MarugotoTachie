@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace ExTachie;
 
@@ -81,6 +82,28 @@ internal static class PresetIni
         // 元のファイルに BOM があれば残す。YMM4 が保存した preset.ini は BOM 付き
         var encoding = new UTF8Encoding(HasUtf8Bom(path));
         AtomicFile.Write(path, x => File.WriteAllLines(x, lines, encoding));
+    }
+
+    /// <summary>プリセットの名前だけを変える。ほかの行・改行・BOM は変えない。</summary>
+    public static void Rename(string tachieDirectory, string name, string newName)
+    {
+        var path = GetPath(tachieDirectory);
+        var encoding = new UTF8Encoding(HasUtf8Bom(path), true);
+        var text = encoding.GetString(File.ReadAllBytes(path)).TrimStart('\ufeff');
+        // 区切りも残すので、偶数番目が行、奇数番目が改行になる
+        var lines = Regex.Split(text, "(\r\n|\r|\n)");
+        string section = $"[{name}]";
+        bool isFound = false;
+        for (int i = 0; i < lines.Length; i += 2)
+        {
+            if (lines[i].Trim() != section)
+                continue;
+            lines[i] = lines[i].Replace(section, $"[{newName}]", StringComparison.Ordinal);
+            isFound = true;
+        }
+        if (!isFound)
+            throw new IOException($"「{name}」が見つかりません。");
+        AtomicFile.Write(path, x => File.WriteAllText(x, string.Concat(lines), encoding));
     }
 
     static bool HasUtf8Bom(string path)

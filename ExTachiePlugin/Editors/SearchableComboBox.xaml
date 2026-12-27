@@ -35,15 +35,17 @@
                     </Grid>
                     <TextBlock x:Name="message" DockPanel.Dock="Top" Margin="6" Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" />
                     <ListBox x:Name="list" BorderThickness="0" Focusable="False" IsSynchronizedWithCurrentItem="False" HorizontalContentAlignment="Stretch"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
                              PreviewMouseLeftButtonUp="OnListMouseUp" MouseLeave="OnListMouseLeave">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <TextBlock Text="{Binding Mode=OneWay}" TextTrimming="CharacterEllipsis">
-                                    <TextBlock.ToolTip>
+                                <DockPanel Background="Transparent">
+                                    <DockPanel.ToolTip>
                                         <ToolTip Content="{Binding Mode=OneWay}" Opened="OnItemToolTipOpened" />
-                                    </TextBlock.ToolTip>
-                                </TextBlock>
+                                    </DockPanel.ToolTip>
+                                    <Image DockPanel.Dock="Left" Width="50" Height="50" Margin="0,0,6,0" RenderOptions.BitmapScalingMode="HighQuality" Loaded="OnThumbnailLoaded" DataContextChanged="OnThumbnailItemChanged" />
+                                    <TextBlock Text="{Binding Mode=OneWay}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                </DockPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>

@@ -87,6 +87,19 @@ internal static class TachieEditorHints
             ? FaceResolver.ResolvePart(kind, x.Faces, x.Item)
             : owner.GetPart(kind) is { Length: > 0 } part ? part : item?.GetPart(kind);
 
+    /// <summary>表情アイテムに設定がない部位で、下に重なるアイテムから使われるファイル。まだ描画していなければ null。</summary>
+    public static string? ResolveBasePart(PartKind kind, ExFaceParameter face)
+    {
+        if (!faceBases.TryGetValue(face, out var x))
+            return null;
+        // 差分合成をしないときは、重なっているほかの表情アイテムは使われない
+        IReadOnlyList<ActiveFace> faces = x.Item.IsDifferentialComposite ? [.. x.Faces.Skip(x.Index + 1)] : [];
+        return FaceResolver.ResolvePart(kind, faces, x.Item);
+    }
+
+    /// <summary>表情アイテムを最後に描画したときの立ち絵アイテム。まだ描画していなければ null。</summary>
+    public static ExItemParameter? FindItem(ExFaceParameter face) => faceBases.TryGetValue(face, out var x) ? x.Item : null;
+
     public static TachieEditorHint? Find(ExCharacterParameter cp) => hints.GetValueOrDefault(GetKey(cp));
 
     /// <summary>設定欄で編集する立ち絵。切り替えない表情アイテムでは、最後に描画した立ち絵を使う。削除された立ち絵は、描画と同じ立ち絵に読み替える。</summary>
