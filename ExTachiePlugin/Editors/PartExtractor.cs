@@ -11,7 +11,7 @@ namespace ExTachie.Editors;
 
 /// <summary>
 /// 選んでいるアイテムから、部位を別の表情アイテムに抜き出す。
-/// YMM4 の本体（YukkuriMovieMaker.dll）の型を使うのは、このクラスだけにする。
+/// YMM4 の本体（YukkuriMovieMaker.dll）の型を使うのは、このクラスと <see cref="TimelineSelection"/> だけにする。
 /// </summary>
 internal sealed class PartExtractor
 {
@@ -36,8 +36,12 @@ internal sealed class PartExtractor
     /// <summary>抜き出せるアイテムを選んでいなければ null。</summary>
     public static PartExtractor? Create(IEditorInfo editorInfo)
     {
-        if (editorInfo is not EditorInfo { EditorType: EditorType.ItemEditor, Item: { } primary, Scene.Timeline: { } timeline })
-            return null;
+        return editorInfo is EditorInfo { EditorType: EditorType.ItemEditor, Item: { } primary, Scene.Timeline: { } timeline } ? Create(timeline, primary) : null;
+    }
+
+    /// <param name="primary">設定欄に表示しているアイテム。</param>
+    public static PartExtractor? Create(Timeline timeline, IItem primary)
+    {
         var sources = new List<Source>();
         foreach (var item in timeline.SelectedItems.Prepend(primary).Distinct())
         {
@@ -51,7 +55,7 @@ internal sealed class PartExtractor
         return sources.Count == 0 ? null : new PartExtractor(timeline, sources);
     }
 
-    static (ExPartsParameterBase? Parameter, Character? Character) GetParameter(IItem item) => item switch
+    public static (ExPartsParameterBase? Parameter, Character? Character) GetParameter(IItem? item) => item switch
     {
         TachieItem x => (x.TachieItemParameter as ExItemParameter, x.Character),
         TachieFaceItem x => (x.TachieFaceParameter as ExFaceParameter, x.Character),

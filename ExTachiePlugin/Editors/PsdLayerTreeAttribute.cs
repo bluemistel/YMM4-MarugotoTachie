@@ -19,7 +19,7 @@ internal sealed class PsdLayerTreeAttribute : PropertyEditorAttribute, IProperty
         if (control is not PsdLayerTreeView view)
             return;
         view.Attach(CharacterParameter as ExCharacterParameter, propertyOwner as ExPartsParameterBase);
-        ItemEditorWindow<PsdLayerTreeView>.Follow(view);
+        ItemEditorToolView.Follow(view);
     });
 
     public override void ClearBindings(FrameworkElement control) => EditorGuard.Bind(() =>
@@ -27,6 +27,7 @@ internal sealed class PsdLayerTreeAttribute : PropertyEditorAttribute, IProperty
         if (control is not PsdLayerTreeView view)
             return;
         view.Detach();
-        ItemEditorWindow<PsdLayerTreeView>.Release(view);
+        view.SetEditorInfo(null);
+        ItemEditorToolView.Release(view);
     });
 }

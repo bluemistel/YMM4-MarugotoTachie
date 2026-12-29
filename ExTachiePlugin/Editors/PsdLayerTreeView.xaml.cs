@@ -28,7 +28,7 @@ internal enum PsdLayerTreeMode
 }
 
 /// <summary>PSD のレイヤーのツリー。</summary>
-internal sealed partial class PsdLayerTreeView : UserControl, IItemEditorView<PsdLayerTreeView>
+internal sealed partial class PsdLayerTreeView : UserControl, IItemEditorView, IPropertyEditorControl2
 {
     const int ThumbnailSize = 56;
     const int PreviewSize = 360;
@@ -52,7 +52,7 @@ internal sealed partial class PsdLayerTreeView : UserControl, IItemEditorView<Ps
     CancellationTokenSource? previewCancellation;
     int refreshVersion;
 
-    public PsdLayerTreeView? Host { get; set; }
+    public IItemContext? Context { get; set; }
 
     public ExCharacterParameter? CharacterParameter { get; private set; }
 
@@ -60,8 +60,6 @@ internal sealed partial class PsdLayerTreeView : UserControl, IItemEditorView<Ps
 
     public event EventHandler? BeginEdit;
     public event EventHandler? EndEdit;
-
-    public static string WindowTitle => "PSDのレイヤー";
 
     public static PsdLayerTreeView CreateForWindow() => new(PsdLayerTreeMode.Window);
 
@@ -132,6 +130,12 @@ internal sealed partial class PsdLayerTreeView : UserControl, IItemEditorView<Ps
         favoriteView.ClearSelection();
         notice.Hide();
         SetDocument(null);
+    }
+
+    public void SetEditorInfo(IEditorInfo? info)
+    {
+        Context = info == null ? null : new EditorItemContext(info);
+        ItemEditorToolView.Follow(this);
     }
 
     void OnSourcePropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -477,7 +481,7 @@ internal sealed partial class PsdLayerTreeView : UserControl, IItemEditorView<Ps
         UpdateRows();
     });
 
-    void OnWindowClick(object sender, RoutedEventArgs e) => ErrorGuard.Run("別ウィンドウを開けませんでした。", () => ItemEditorWindow<PsdLayerTreeView>.Open(this));
+    void OnWindowClick(object sender, RoutedEventArgs e) => ErrorGuard.Run("別ウィンドウを開けませんでした。", () => ItemEditorToolView.Open(this, typeof(PsdLayersToolViewModel)));
 
     void OnAnimationClick(object sender, RoutedEventArgs e) => ErrorGuard.Run("「目パチ・口パクの設定」を開けませんでした。", () => PsdAnimationWindow.Open(this));
 

@@ -19,7 +19,7 @@ internal sealed class FolderPartsAttribute : PropertyEditorAttribute, IPropertyE
         if (control is not FolderPartsView view)
             return;
         view.Attach(CharacterParameter as ExCharacterParameter, propertyOwner as ExPartsParameterBase);
-        ItemEditorWindow<FolderPartsView>.Follow(view);
+        ItemEditorToolView.Follow(view);
     });
 
     public override void ClearBindings(FrameworkElement control) => EditorGuard.Bind(() =>
@@ -28,6 +28,6 @@ internal sealed class FolderPartsAttribute : PropertyEditorAttribute, IPropertyE
             return;
         view.Detach();
         view.SetEditorInfo(null);
-        ItemEditorWindow<FolderPartsView>.Release(view);
+        ItemEditorToolView.Release(view);
     });
 }

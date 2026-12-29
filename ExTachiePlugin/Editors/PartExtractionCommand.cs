@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using System.Windows;
-using YukkuriMovieMaker.Commons;
 
 namespace ExTachie.Editors;
 
@@ -8,11 +7,11 @@ namespace ExTachie.Editors;
 internal static class PartExtractionCommand
 {
     /// <param name="beginEdit">「元に戻す」の記録を始める処理。endEdit までの変更が、1回分の記録になる。</param>
-    public static void Execute(Window? owner, IEditorInfo? editorInfo, Action beginEdit, Action endEdit)
+    public static void Execute(Window? owner, IItemContext? context, Action beginEdit, Action endEdit)
     {
         try
         {
-            ExecuteCore(owner, editorInfo, beginEdit, endEdit);
+            ExecuteCore(owner, context, beginEdit, endEdit);
         }
         catch (PartExtractionRollbackException ex)
         {
@@ -31,9 +30,9 @@ internal static class PartExtractionCommand
 
     // YMM4 の本体の型を読み込めないときの例外を Execute で受け取れるように、インライン化させない
     [MethodImpl(MethodImplOptions.NoInlining)]
-    static void ExecuteCore(Window? owner, IEditorInfo? editorInfo, Action beginEdit, Action endEdit)
+    static void ExecuteCore(Window? owner, IItemContext? context, Action beginEdit, Action endEdit)
     {
-        if (editorInfo == null || PartExtractor.Create(editorInfo) is not { } extractor)
+        if (context?.CreateExtractor() is not { } extractor)
         {
             MessageBox.Show("動く立ち絵（フォルダ）を使う立ち絵アイテム・表情アイテム・ボイスアイテムを選択してください。", ErrorGuard.Caption);
             return;

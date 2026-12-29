@@ -17,7 +17,7 @@ namespace ExTachie.Editors;
 /// 動く立ち絵（フォルダ）の部位のファイルを選ぶ画面。
 /// お気に入りは、YMM4 のファイルの一覧にある☆（<see cref="FileGroup.FavoriteFiles"/>）をそのまま使う。
 /// </summary>
-internal sealed partial class FolderPartsView : UserControl, IItemEditorView<FolderPartsView>, IPropertyEditorControl2
+internal sealed partial class FolderPartsView : UserControl, IItemEditorView, IPropertyEditorControl2
 {
     const int PreviewSize = 360;
     const double MinListHeight = 120;
@@ -36,21 +36,24 @@ internal sealed partial class FolderPartsView : UserControl, IItemEditorView<Fol
     bool isBuildPending;
     FolderTile? hoveredTile;
     CancellationTokenSource? previewCancellation;
-    IEditorInfo? editorInfo;
+    IItemContext? context;
 
     public ExCharacterParameter? CharacterParameter { get; private set; }
 
     public ExPartsParameterBase? Owner { get; private set; }
 
-    /// <summary>別ウィンドウのときに、元になる設定欄。</summary>
-    public FolderPartsView? Host { get; set; }
-
-    IEditorInfo? EditorInfo => Host?.editorInfo ?? editorInfo;
+    public IItemContext? Context
+    {
+        get => context;
+        set
+        {
+            context = value;
+            extractButton.IsEnabled = value is { IsTimelineItem: true };
+        }
+    }
 
     public event EventHandler? BeginEdit;
     public event EventHandler? EndEdit;
-
-    public static string WindowTitle => "立ち絵のパーツ";
 
     public static FolderPartsView CreateForWindow() => new(true);
 
@@ -157,9 +160,8 @@ internal sealed partial class FolderPartsView : UserControl, IItemEditorView<Fol
 
     public void SetEditorInfo(IEditorInfo? info)
     {
-        editorInfo = info;
-        // キャラクターの設定画面にはタイムラインがない
-        extractButton.IsEnabled = info is { EditorType: EditorType.ItemEditor };
+        Context = info == null ? null : new EditorItemContext(info);
+        ItemEditorToolView.Follow(this);
     }
 
     void OnSourcePropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -381,7 +383,7 @@ internal sealed partial class FolderPartsView : UserControl, IItemEditorView<Fol
         BuildGroups();
     });
 
-    void OnWindowClick(object sender, RoutedEventArgs e) => ErrorGuard.Run("別ウィンドウを開けませんでした。", () => ItemEditorWindow<FolderPartsView>.Open(this));
+    void OnWindowClick(object sender, RoutedEventArgs e) => ErrorGuard.Run("別ウィンドウを開けませんでした。", () => ItemEditorToolView.Open(this, typeof(FolderPartsToolViewModel)));
 
     void OnHeightDragDelta(object sender, DragDeltaEventArgs e)
     {
@@ -389,7 +391,7 @@ internal sealed partial class FolderPartsView : UserControl, IItemEditorView<Fol
         body.Height = listHeight;
     }
 
-    void OnExtractClick(object sender, RoutedEventArgs e) => PartExtractionCommand.Execute(Window.GetWindow(this), EditorInfo, RaiseBeginEdit, RaiseEndEdit);
+    void OnExtractClick(object sender, RoutedEventArgs e) => PartExtractionCommand.Execute(Window.GetWindow(this), context, RaiseBeginEdit, RaiseEndEdit);
 
     // ---------------- ホバーのプレビュー ----------------
 
@@ -429,7 +431,7 @@ internal sealed partial class FolderPartsView : UserControl, IItemEditorView<Fol
 
     List<FolderPart> GetPreviewParts(FolderTile tile)
     {
-        var item = Owner as ExItemParameter ?? EditorInfo?.Tachie?.ItemParameter as ExItemParameter;
+        var item = Owner as ExItemParameter ?? context?.FindTachieItem();
         var directory = TachieDirectory;
         var result = new List<FolderPart>();
         foreach (var kind in TachiePaths.AllParts)
