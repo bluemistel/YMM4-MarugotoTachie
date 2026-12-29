@@ -30,6 +30,7 @@ internal sealed partial class FolderPartsView : UserControl, IItemEditorView<Fol
 
     readonly bool isWindow;
     readonly List<PartFileSelector> selectors = [];
+    readonly Dictionary<PartKind, FrameworkElement> rows = [];
     readonly DispatcherTimer previewTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     IReadOnlyList<FolderFavoriteGroup> favoriteGroups = [];
     bool isBuildPending;
@@ -115,6 +116,7 @@ internal sealed partial class FolderPartsView : UserControl, IItemEditorView<Fol
         row.Children.Add(selector);
         Grid.SetColumn(selector, 1);
         partsList.Children.Add(row);
+        rows.Add(kind, row);
     }
 
     // ---------------- 編集するアイテム ----------------
@@ -165,7 +167,13 @@ internal sealed partial class FolderPartsView : UserControl, IItemEditorView<Fol
         if (ReferenceEquals(sender, CharacterParameter) || e.PropertyName == nameof(ExPartsParameterBase.EditorTachieSlot))
             Dispatcher.BeginInvoke(Refresh);
         else
-            Dispatcher.BeginInvoke(UpdateTiles);
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                UpdateRows();
+                UpdateTiles();
+            });
+        }
     }
 
     void OnFavoritesChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -193,7 +201,20 @@ internal sealed partial class FolderPartsView : UserControl, IItemEditorView<Fol
         content.Visibility = text == null ? Visibility.Visible : Visibility.Hidden;
         toolbar.IsEnabled = text == null;
         extractButton.Visibility = text == null ? Visibility.Visible : Visibility.Hidden;
+        UpdateRows();
         BuildGroups();
+    });
+
+    /// <summary>フォルダを指定していない追加パーツの欄を隠す。アイテムに値が残っている間は、選択を外せるように出しておく。</summary>
+    void UpdateRows() => ErrorGuard.RunQuiet("パーツの欄の表示を更新できませんでした。", () =>
+    {
+        if (Owner == null || CharacterParameter == null)
+            return;
+        foreach (var kind in TachiePaths.ExtraParts)
+        {
+            bool isUsed = TachiePaths.GetIniKey(kind, CharacterParameter) != null || !string.IsNullOrEmpty(Owner.GetPart(kind));
+            rows[kind].Visibility = isUsed ? Visibility.Visible : Visibility.Collapsed;
+        }
     });
 
     // ---------------- お気に入り ----------------
@@ -230,7 +251,7 @@ internal sealed partial class FolderPartsView : UserControl, IItemEditorView<Fol
                 .Select(x => new FolderFavoriteTile(kind, x))
                 .ToList();
             if (tiles.Count > 0)
-                groups.Add(new FolderFavoriteGroup(kind, GetTitle(kind), tiles));
+                groups.Add(CreateGroup(kind, tiles));
         }
         SetGroups(groups);
         favoriteView.Message = groups.Count > 0 ? string.Empty
@@ -238,7 +259,13 @@ internal sealed partial class FolderPartsView : UserControl, IItemEditorView<Fol
             : "お気に入りはまだありません。「パーツ」タブの一覧で、画像の☆をクリックして登録してください";
         UpdateTiles();
 
-        string GetTitle(PartKind kind) => TachiePaths.IsExtra(kind) ? $"{TachiePaths.GetDisplayName(kind)} {CharacterParameter.GetExtraFolder(kind)}" : TachiePaths.GetDisplayName(kind);
+        // 追加パーツは、タブが長くならないようにフォルダ名だけを出し、重ねる位置はツールチップに出す
+        FolderFavoriteGroup CreateGroup(PartKind kind, IReadOnlyList<FolderFavoriteTile> tiles)
+        {
+            var name = TachiePaths.GetDisplayName(kind);
+            var folder = TachiePaths.IsExtra(kind) ? CharacterParameter.GetExtraFolder(kind) : null;
+            return new FolderFavoriteGroup(kind, folder ?? name, folder == null ? name : $"{name} {folder}", tiles);
+        }
     }, ShowFavoriteError);
 
     void ShowFavoriteError()

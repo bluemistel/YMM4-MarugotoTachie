@@ -136,13 +136,15 @@ internal sealed class FolderFavoriteTile(PartKind kind, string path) : FolderTil
 }
 
 /// <summary>お気に入りタブの、同じ部位のお気に入りのまとまり。</summary>
-internal sealed class FolderFavoriteGroup(PartKind kind, string title, IReadOnlyList<FolderFavoriteTile> tiles) : IFavoriteGroup
+internal sealed class FolderFavoriteGroup(PartKind kind, string title, string toolTip, IReadOnlyList<FolderFavoriteTile> tiles) : IFavoriteGroup
 {
     public PartKind Kind { get; } = kind;
 
     public string Key => Kind.ToString();
 
     public string Title { get; } = title;
+
+    public string ToolTip { get; } = toolTip;
 
     /// <summary>お気に入りに登録したファイル。</summary>
     public IReadOnlyList<FolderFavoriteTile> Tiles { get; } = tiles;
@@ -153,6 +155,5 @@ internal sealed class FolderFavoriteGroup(PartKind kind, string title, IReadOnly
 
     // FavoriteListView は PSD と共通なので、PSD だけで使う項目には既定の値を返す
     public string? Note => null;
-    public string ToolTip => Title;
     public IReadOnlyList<FavoriteToggle> Toggles => [];
 }
