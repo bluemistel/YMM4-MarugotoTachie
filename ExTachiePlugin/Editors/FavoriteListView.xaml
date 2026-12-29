@@ -64,24 +64,15 @@
                                                                     <TextBlock Text="✓" Foreground="White" FontSize="10" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                                 </Border>
                                                             </Border>
-                                                            <Border x:Name="star" Tag="Star" Background="#E0303030" CornerRadius="3" Width="20" Height="20" HorizontalAlignment="Right" VerticalAlignment="Top"
-                                                                    Visibility="Collapsed" ToolTip="お気に入りから外す">
-                                                                <TextBlock Text="★" Foreground="Gold" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                            </Border>
                                                         </Grid>
                                                     </Border>
                                                     <DataTemplate.Triggers>
                                                         <Trigger SourceName="tile" Property="IsMouseOver" Value="True">
                                                             <Setter TargetName="tile" Property="Background" Value="#90808080" />
-                                                            <Setter TargetName="star" Property="Visibility" Value="Visible" />
                                                         </Trigger>
                                                         <DataTrigger Binding="{Binding Label}" Value="{x:Null}">
                                                             <Setter TargetName="label" Property="Visibility" Value="Collapsed" />
                                                             <Setter TargetName="tile" Property="Width" Value="64" />
-                                                        </DataTrigger>
-                                                        <!-- お気に入りではないマス -->
-                                                        <DataTrigger Binding="{Binding SelectionKey}" Value="{x:Null}">
-                                                            <Setter TargetName="star" Property="Visibility" Value="Collapsed" />
                                                         </DataTrigger>
                                                         <DataTrigger Binding="{Binding IsActive}" Value="True">
                                                             <Setter TargetName="tile" Property="BorderBrush" Value="DodgerBlue" />
@@ -95,7 +86,6 @@
                                                         </DataTrigger>
                                                         <DataTrigger Binding="{Binding IsAdd}" Value="True">
                                                             <Setter TargetName="dash" Property="Visibility" Value="Visible" />
-                                                            <Setter TargetName="star" Property="Visibility" Value="Collapsed" />
                                                             <Setter TargetName="tile" Property="ToolTip" Value="いまの状態をお気に入りに登録" />
                                                             <Setter TargetName="labelText" Property="HorizontalAlignment" Value="Center" />
                                                             <Setter TargetName="labelText" Property="FontWeight" Value="Bold" />

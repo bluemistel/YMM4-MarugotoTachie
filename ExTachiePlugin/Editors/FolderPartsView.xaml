@@ -27,7 +27,7 @@
                     <StackPanel x:Name="partsList" />
                 </Border>
                 <local:FavoriteListView x:Name="favoriteView" Visibility="Collapsed" TileMouseDown="OnTileMouseDown" TileHovered="OnTileHovered" Scrolled="HidePreview"
-                                        TileRemoving="OnTileRemoving" GroupMenuOpening="OpenGroupMenu" TabChanged="OnFavoriteTabChanged" />
+                                        GroupMenuOpening="OpenGroupMenu" TabChanged="OnFavoriteTabChanged" />
             </Grid>
             <TextBlock x:Name="message" Margin="4" Opacity="0.7" TextWrapping="Wrap" Visibility="Collapsed" />
         </Grid>

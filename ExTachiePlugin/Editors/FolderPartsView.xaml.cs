@@ -328,12 +328,6 @@ internal sealed partial class FolderPartsView : UserControl, IItemEditorView, IP
         }
     });
 
-    void OnTileRemoving(IFavoriteTile tile)
-    {
-        if (tile.SelectionKey is string key)
-            RemoveFavorites([key]);
-    }
-
     void OpenGroupMenu(IFavoriteGroup group)
     {
         HidePreview();

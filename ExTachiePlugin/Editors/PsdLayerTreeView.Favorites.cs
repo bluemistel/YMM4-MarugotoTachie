@@ -655,12 +655,6 @@ internal sealed partial class PsdLayerTreeView
         void Add(string header, bool isEnabled, Action action) => menu.Items.Add(EditorGuard.CreateMenuItem(header, isEnabled, action));
     }
 
-    void OnTileRemoving(IFavoriteTile sender)
-    {
-        if (sender is PsdFavoriteTile tile)
-            RemoveFavorites([tile]);
-    }
-
     void OverwriteState(PsdFavoriteTile tile)
     {
         var state = GetCurrentState(tile.Folder!);

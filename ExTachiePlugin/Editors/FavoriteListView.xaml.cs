@@ -46,9 +46,6 @@ internal sealed partial class FavoriteListView : UserControl
     /// <summary>マウスを重ねたマスが変わったときに発火する。引数はマスのデータで、離れたときは null。</summary>
     public event Action<object?>? TileHovered;
 
-    /// <summary>マスの★が押されたときに発火する。</summary>
-    public event Action<IFavoriteTile>? TileRemoving;
-
     /// <summary>マスの名前の入力が終わったときに発火する。</summary>
     public event Action<IFavoriteTile, string>? TileRenamed;
 
@@ -256,15 +253,6 @@ internal sealed partial class FavoriteListView : UserControl
             Select(tile, modifiers);
             return;
         }
-        if (e.ChangedButton == MouseButton.Left && e.OriginalSource is Visual clicked
-            && FindAncestor<Border>(clicked, (DependencyObject)sender, x => x.Tag is "Star") != null)
-        {
-            e.Handled = true;
-            Scrolled?.Invoke();
-            ClearSelection();
-            TileRemoving?.Invoke(tile);
-            return;
-        }
         // 選択したマスの右クリックだけは、選択したものをまとめて扱う
         if (e.ChangedButton == MouseButton.Left || !tile.IsSelected)
             ClearSelection();
@@ -273,11 +261,11 @@ internal sealed partial class FavoriteListView : UserControl
         TileMouseDown?.Invoke(tile, e);
     });
 
-    static T? FindAncestor<T>(DependencyObject? element, DependencyObject root, Func<T, bool>? predicate = null) where T : DependencyObject
+    static T? FindAncestor<T>(DependencyObject? element, DependencyObject root) where T : DependencyObject
     {
         for (; element != null && element != root; element = VisualTreeHelper.GetParent(element))
         {
-            if (element is T target && predicate?.Invoke(target) != false)
+            if (element is T target)
                 return target;
         }
         return null;
