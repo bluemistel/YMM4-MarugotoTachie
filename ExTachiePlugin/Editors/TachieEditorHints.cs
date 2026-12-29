@@ -87,6 +87,18 @@ internal static class TachieEditorHints
             ? FaceResolver.ResolvePart(kind, x.Faces, x.Item)
             : owner.GetPart(kind) is { Length: > 0 } part ? part : item?.GetPart(kind);
 
+    /// <summary>owner の部位を未選択にしたときに、描画に使うファイル。まだ描画していない表情アイテムでは、item の設定を使う。</summary>
+    public static string? ResolveUnselectedPart(PartKind kind, ExPartsParameterBase owner, ExItemParameter? item)
+    {
+        if (owner is not ExFaceParameter face)
+            return null;
+        if (!faceBases.TryGetValue(face, out var x))
+            return item?.GetPart(kind);
+        // 差分合成をしないときは、いちばん優先する表情アイテムだけが使われる
+        IReadOnlyList<ActiveFace> faces = x.Item.IsDifferentialComposite || x.Index > 0 ? [.. x.Faces.Where(y => !ReferenceEquals(y.Parameter, face))] : [];
+        return FaceResolver.ResolvePart(kind, faces, x.Item);
+    }
+
     /// <summary>表情アイテムに設定がない部位で、下に重なるアイテムから使われるファイル。まだ描画していなければ null。</summary>
     public static string? ResolveBasePart(PartKind kind, ExFaceParameter face)
     {

@@ -79,6 +79,10 @@
                                                             <Setter TargetName="label" Property="Visibility" Value="Collapsed" />
                                                             <Setter TargetName="tile" Property="Width" Value="64" />
                                                         </DataTrigger>
+                                                        <!-- お気に入りではないマス -->
+                                                        <DataTrigger Binding="{Binding SelectionKey}" Value="{x:Null}">
+                                                            <Setter TargetName="star" Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
                                                         <DataTrigger Binding="{Binding IsActive}" Value="True">
                                                             <Setter TargetName="tile" Property="BorderBrush" Value="DodgerBlue" />
                                                         </DataTrigger>

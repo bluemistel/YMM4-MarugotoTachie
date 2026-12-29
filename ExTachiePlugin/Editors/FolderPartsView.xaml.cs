@@ -33,7 +33,7 @@ internal sealed partial class FolderPartsView : UserControl, IItemEditorView<Fol
     readonly DispatcherTimer previewTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     IReadOnlyList<FolderFavoriteGroup> favoriteGroups = [];
     bool isBuildPending;
-    FolderFavoriteTile? hoveredTile;
+    FolderTile? hoveredTile;
     CancellationTokenSource? previewCancellation;
     IEditorInfo? editorInfo;
 
@@ -252,8 +252,14 @@ internal sealed partial class FolderPartsView : UserControl, IItemEditorView<Fol
         if (Owner == null || CharacterParameter == null)
             return;
         var directory = TachieDirectory;
-        foreach (var tile in favoriteGroups.SelectMany(x => x.Tiles))
-            tile.IsActive = IsSameFile(TachiePaths.MapPart(Owner.GetPart(tile.Kind), directory, tile.Kind, CharacterParameter), tile.FilePath);
+        foreach (var group in favoriteGroups)
+        {
+            var part = Owner.GetPart(group.Kind);
+            group.Unselected.IsActive = string.IsNullOrEmpty(part);
+            var path = TachiePaths.MapPart(part, directory, group.Kind, CharacterParameter);
+            foreach (var tile in group.Tiles)
+                tile.IsActive = IsSameFile(path, tile.FilePath);
+        }
     });
 
     static bool IsSameFile(string? a, string b) => !string.IsNullOrEmpty(a) && string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
@@ -267,16 +273,16 @@ internal sealed partial class FolderPartsView : UserControl, IItemEditorView<Fol
 
     void OnTileMouseDown(object sender, MouseButtonEventArgs e) => ErrorGuard.Run("パーツを変更できませんでした。", () =>
     {
-        if (sender is not FolderFavoriteTile tile || Owner == null)
+        if (sender is not FolderTile item || Owner == null)
             return;
         e.Handled = true;
         HidePreview();
         if (e.ChangedButton == MouseButton.Left)
         {
-            if (!tile.IsActive)
-                SetPart(tile.Kind, tile.FilePath);
+            if (!item.IsActive)
+                SetPart(item.Kind, (item as FolderFavoriteTile)?.FilePath);
         }
-        else if (e.ChangedButton == MouseButton.Right)
+        else if (e.ChangedButton == MouseButton.Right && item is FolderFavoriteTile tile)
         {
             var menu = new ContextMenu { PlacementTarget = favoriteView };
             if (tile.IsSelected && favoriteView.SelectedKeys.Count > 1)
@@ -302,7 +308,7 @@ internal sealed partial class FolderPartsView : UserControl, IItemEditorView<Fol
     void OpenGroupMenu(IFavoriteGroup group)
     {
         HidePreview();
-        var keys = group.Items.Select(x => (string)x.SelectionKey!).ToHashSet();
+        var keys = group.Items.Select(x => x.SelectionKey).OfType<string>().ToHashSet();
         new ContextMenu
         {
             PlacementTarget = favoriteView,
@@ -362,7 +368,7 @@ internal sealed partial class FolderPartsView : UserControl, IItemEditorView<Fol
 
     void OnTileHovered(object? sender)
     {
-        hoveredTile = sender as FolderFavoriteTile;
+        hoveredTile = sender as FolderTile;
         if (hoveredTile == null)
         {
             HidePreview();
@@ -394,16 +400,19 @@ internal sealed partial class FolderPartsView : UserControl, IItemEditorView<Fol
         previewPopup.Show(this, image, tile.Name);
     });
 
-    List<FolderPart> GetPreviewParts(FolderFavoriteTile tile)
+    List<FolderPart> GetPreviewParts(FolderTile tile)
     {
         var item = Owner as ExItemParameter ?? EditorInfo?.Tachie?.ItemParameter as ExItemParameter;
         var directory = TachieDirectory;
         var result = new List<FolderPart>();
         foreach (var kind in TachiePaths.AllParts)
         {
-            var path = kind == tile.Kind ? tile.FilePath
-                : TachiePaths.MapPart(TachieEditorHints.ResolvePart(kind, Owner!, item), directory, kind, CharacterParameter!);
+            var path = kind != tile.Kind ? Map(TachieEditorHints.ResolvePart(kind, Owner!, item))
+                : tile is FolderFavoriteTile favorite ? favorite.FilePath
+                : Map(TachieEditorHints.ResolveUnselectedPart(kind, Owner!, item));
             result.Add(FolderPart.Create(kind, path, item));
+
+            string? Map(string? part) => TachiePaths.MapPart(part, directory, kind, CharacterParameter!);
         }
         return result;
     }
