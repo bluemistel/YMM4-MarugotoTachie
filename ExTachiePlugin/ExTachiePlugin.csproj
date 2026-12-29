@@ -10,7 +10,7 @@
 
     <AssemblyName>ExTachiePlugin</AssemblyName>
     <RootNamespace>ExTachie</RootNamespace>
-    <Version>0.1.2</Version>
+    <Version>0.1.3</Version>
     <Authors>bluemistel</Authors>
     <Product>Marugoto</Product>
     <Description>動く立ち絵に追加パーツ・パーツの位置調整・部位ごとのエフェクト・表情の維持・複数の立ち絵を足した YMM4 立ち絵プラグイン</Description>
